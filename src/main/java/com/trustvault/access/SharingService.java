@@ -19,6 +19,7 @@ import com.trustvault.vault.DocumentStatus;
 import com.trustvault.vault.VaultDocument;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -159,9 +160,15 @@ public class SharingService {
 
         List<AccessGrant> grants = grantRepository
                 .findByDocumentIdAndStatusOrderByGrantedAtDesc(docPublicId, GrantStatus.ACTIVE);
+        if (grants.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, User> granteesById = loadUsersByPublicId(
+                grants.stream().map(AccessGrant::getGranteeId).distinct().toList());
 
         return grants.stream().map(grant -> {
-            User grantee = userRepository.findByPublicId(grant.getGranteeId()).orElse(null);
+            User grantee = granteesById.get(grant.getGranteeId());
             String email = grantee != null ? grantee.getEmail() : "unknown";
             String name = grantee != null ? grantee.getDisplayName() : "Unknown user";
             return GrantSummary.of(grant, email, name);
@@ -180,12 +187,18 @@ public class SharingService {
                 .findByPublicIdInAndStatus(docIds, DocumentStatus.ACTIVE)
                 .stream()
                 .collect(Collectors.toMap(VaultDocument::getPublicId, Function.identity()));
+        if (activeDocs.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, User> ownersById = loadUsersByPublicId(
+                activeDocs.values().stream().map(VaultDocument::getOwnerId).distinct().toList());
 
         return grants.stream()
                 .filter(g -> activeDocs.containsKey(g.getDocumentId()))
                 .map(g -> {
                     VaultDocument doc = activeDocs.get(g.getDocumentId());
-                    User owner = userRepository.findByPublicId(doc.getOwnerId()).orElse(null);
+                    User owner = ownersById.get(doc.getOwnerId());
                     String ownerName = owner != null ? owner.getDisplayName() : "Owner";
                     String ownerEmail = owner != null ? owner.getEmail() : "";
                     return new SharedDocumentItem(
@@ -199,6 +212,14 @@ public class SharingService {
                             g.getGrantedAt());
                 })
                 .toList();
+    }
+
+    private Map<String, User> loadUsersByPublicId(Collection<String> publicIds) {
+        if (publicIds.isEmpty()) {
+            return Map.of();
+        }
+        return userRepository.findByPublicIdIn(publicIds).stream()
+                .collect(Collectors.toMap(User::getPublicId, Function.identity(), (first, ignored) -> first));
     }
 
     public Map<String, Long> countActiveGrantsByDoc(List<String> docPublicIds) {

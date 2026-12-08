@@ -4,6 +4,8 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
+import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -12,23 +14,24 @@ import org.springframework.security.core.userdetails.UserDetails;
  * Authenticated principal stored inside the server-side Spring Session.
  * Contains only identity attributes, never document permissions or grants.
  */
-public final class VaultPrincipal implements UserDetails, Serializable {
+public final class VaultPrincipal implements UserDetails, CredentialsContainer, Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
 
     private final String publicId;
     private final String email;
-    private final String passwordHash;
+    private String passwordHash;
     private final String displayName;
     private final UserRole role;
 
     public VaultPrincipal(User user) {
-        this.publicId = user.getPublicId();
-        this.email = user.getEmail();
+        Objects.requireNonNull(user, "user must not be null");
+        this.publicId = Objects.requireNonNull(user.getPublicId(), "publicId must not be null");
+        this.email = Objects.requireNonNull(user.getEmail(), "email must not be null");
         this.passwordHash = user.getPasswordHash();
-        this.displayName = user.getDisplayName();
-        this.role = user.getRole();
+        this.displayName = Objects.requireNonNull(user.getDisplayName(), "displayName must not be null");
+        this.role = Objects.requireNonNull(user.getRole(), "role must not be null");
     }
 
     public String publicId() {
@@ -84,5 +87,31 @@ public final class VaultPrincipal implements UserDetails, Serializable {
     @Override
     public boolean isEnabled() {
         return true;
+    }
+
+    @Override
+    public void eraseCredentials() {
+        this.passwordHash = null;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof VaultPrincipal that)) {
+            return false;
+        }
+        return Objects.equals(publicId, that.publicId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(publicId);
+    }
+
+    @Override
+    public String toString() {
+        return "VaultPrincipal{publicId='" + publicId + "', role=" + role + "}";
     }
 }

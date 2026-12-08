@@ -36,11 +36,12 @@ public class DashboardService {
     }
 
     public DashboardView buildOverview(VaultPrincipal actor) {
-        int ownedCount = documentService.listOwned(actor).size();
+        DocumentService.OwnedSnapshot ownedSnapshot = documentService.getOwnedSnapshot(actor);
+        int ownedCount = ownedSnapshot.activeCount();
         int sharedWithMeCount = sharingService.listSharedWithMe(actor).size();
         long activeGrantsGiven = sharingService.countActiveGrantsGivenBy(actor);
 
-        List<String> allOwnedDocIds = documentService.listAllOwnedDocumentIds(actor);
+        List<String> allOwnedDocIds = ownedSnapshot.allDocumentIds();
         Instant sevenDaysAgo = Instant.now(clock).minus(Duration.ofDays(7));
         long recentEventsCount = auditLedger.countRecentForDocuments(allOwnedDocIds, sevenDaysAgo);
 

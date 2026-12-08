@@ -13,3 +13,5 @@ trustvault:
   session:
     cookie-name: __Host-tv_session
     secure-cookie: true
+  cors:
+    allowed-origin-patterns: ${TV_CORS_ALLOWED_ORIGINS:https://trust-vault99.onrender.com,http://localhost:*,http://127.0.0.1:*}

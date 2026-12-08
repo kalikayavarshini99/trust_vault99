@@ -2,6 +2,29 @@
     "use strict";
 
     document.addEventListener("DOMContentLoaded", function () {
+        // Password visibility toggle (eye icon on registration and login)
+        var passwordToggles = document.querySelectorAll("[data-password-toggle]");
+        passwordToggles.forEach(function (toggleBtn) {
+            toggleBtn.addEventListener("click", function () {
+                var targetId = toggleBtn.getAttribute("data-password-toggle");
+                var input = targetId ? document.getElementById(targetId) : null;
+                if (!input) {
+                    return;
+                }
+                var show = input.type === "password";
+                input.type = show ? "text" : "password";
+                toggleBtn.setAttribute("aria-pressed", show ? "true" : "false");
+                toggleBtn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+
+                var openIcon = toggleBtn.querySelector("[data-eye-open]");
+                var closedIcon = toggleBtn.querySelector("[data-eye-closed]");
+                if (openIcon && closedIcon) {
+                    openIcon.hidden = show;
+                    closedIcon.hidden = !show;
+                }
+            });
+        });
+
         var sidebar = document.querySelector("[data-sidebar]");
         var openBtn = document.querySelector("[data-nav-toggle]");
         var closeBtn = document.querySelector("[data-nav-close]");

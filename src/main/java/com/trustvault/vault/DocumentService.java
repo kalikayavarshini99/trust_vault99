@@ -114,6 +114,17 @@ public class DocumentService {
                 .toList();
     }
 
+    public OwnedSnapshot getOwnedSnapshot(VaultPrincipal actor) {
+        List<VaultDocument> allOwned = documentRepository.findByOwnerId(actor.publicId());
+        int activeCount = (int) allOwned.stream()
+                .filter(doc -> doc.getStatus() == DocumentStatus.ACTIVE)
+                .count();
+        List<String> allIds = allOwned.stream()
+                .map(VaultDocument::getPublicId)
+                .toList();
+        return new OwnedSnapshot(activeCount, allIds);
+    }
+
     public Decision getMetadata(VaultPrincipal actor, String docPublicId) {
         // AUTHZ: Every metadata access passes through Gatekeeper.
         return gatekeeper.evaluate(actor, docPublicId, Capability.VIEW);
@@ -208,6 +219,9 @@ public class DocumentService {
     public static String encodeRfc5987(String filename) {
         String safe = filename == null ? "download" : filename.replaceAll("[\\p{Cntrl}\"/\\\\]", "_");
         return URLEncoder.encode(safe, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    public record OwnedSnapshot(int activeCount, List<String> allDocumentIds) {
     }
 
     public record ViewResult(Decision decision, PreviewPayload preview) {

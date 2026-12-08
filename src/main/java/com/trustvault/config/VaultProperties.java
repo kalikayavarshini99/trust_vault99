@@ -2,6 +2,7 @@ package com.trustvault.config;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.core.env.Environment;
@@ -23,6 +24,7 @@ public class VaultProperties {
     private AdminProperties admin = new AdminProperties();
     private SessionProperties session = new SessionProperties();
     private UploadProperties upload = new UploadProperties();
+    private CorsProperties cors = new CorsProperties();
 
     public String getLedgerKey() {
         return ledgerKey;
@@ -54,6 +56,14 @@ public class VaultProperties {
 
     public void setUpload(UploadProperties upload) {
         this.upload = upload;
+    }
+
+    public CorsProperties getCors() {
+        return cors;
+    }
+
+    public void setCors(CorsProperties cors) {
+        this.cors = cors;
     }
 
     public byte[] decodedLedgerKey() {
@@ -123,6 +133,21 @@ public class VaultProperties {
 
         public void setMaxSizeBytes(long maxSizeBytes) {
             this.maxSizeBytes = maxSizeBytes;
+        }
+    }
+
+    public static class CorsProperties {
+        private List<String> allowedOriginPatterns = List.of(
+                "https://trust-vault99.onrender.com",
+                "http://localhost:*",
+                "http://127.0.0.1:*");
+
+        public List<String> getAllowedOriginPatterns() {
+            return allowedOriginPatterns;
+        }
+
+        public void setAllowedOriginPatterns(List<String> allowedOriginPatterns) {
+            this.allowedOriginPatterns = allowedOriginPatterns == null ? List.of() : allowedOriginPatterns;
         }
     }
 

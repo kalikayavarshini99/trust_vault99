@@ -30,12 +30,12 @@ class MigrationRunnerTest {
         List<MigrationRecord> initial = mongoTemplate.findAll(MigrationRecord.class);
         assertThat(initial)
                 .extracting(MigrationRecord::getVersion)
-                .containsExactly("V001", "V002", "V003");
+                .containsExactly("V001", "V002", "V003", "V004");
 
         migrationRunner.runPendingMigrations();
 
         List<MigrationRecord> afterRerun = mongoTemplate.findAll(MigrationRecord.class);
-        assertThat(afterRerun).hasSize(3);
+        assertThat(afterRerun).hasSize(4);
 
         assertUniqueIndex("users", "idx_users_email");
         assertUniqueIndex("users", "idx_users_public_id");
@@ -44,6 +44,9 @@ class MigrationRunnerTest {
         assertUniqueIndex("grants", "idx_grants_doc_grantee_active");
         assertUniqueIndex("ledger_events", "idx_ledger_seq");
         assertUniqueIndex("schema_migrations", "idx_migrations_version");
+        assertIndexExists("grants", "idx_grants_granted_by_status");
+        assertIndexExists("ledger_events", "idx_ledger_doc_at");
+        assertIndexExists("ledger_events", "idx_ledger_action_seq");
     }
 
     @Test
@@ -59,5 +62,12 @@ class MigrationRunnerTest {
                 .filteredOn(idx -> indexName.equals(idx.getName()))
                 .singleElement()
                 .satisfies(idx -> assertThat(idx.isUnique()).isTrue());
+    }
+
+    private void assertIndexExists(String collection, String indexName) {
+        List<IndexInfo> indexes = mongoTemplate.indexOps(collection).getIndexInfo();
+        assertThat(indexes)
+                .filteredOn(idx -> indexName.equals(idx.getName()))
+                .singleElement();
     }
 }

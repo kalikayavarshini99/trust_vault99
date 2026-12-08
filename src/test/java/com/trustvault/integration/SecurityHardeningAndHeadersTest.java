@@ -8,6 +8,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -198,6 +199,29 @@ class SecurityHardeningAndHeadersTest {
                                 {"email":"{\\"$ne\\":null}","level":"VIEW"}
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void T26_corsAllowsTrustedProdAndLocalhostAndRejectsUntrustedOrigin() throws Exception {
+        for (String trustedOrigin : new String[] {
+                "https://trust-vault99.onrender.com",
+                "http://localhost:8080",
+                "http://127.0.0.1:5173"
+        }) {
+            mockMvc.perform(options("/api/csrf")
+                            .header("Origin", trustedOrigin)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "Content-Type,X-CSRF-TOKEN"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", trustedOrigin))
+                    .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+        }
+
+        mockMvc.perform(options("/api/csrf")
+                        .header("Origin", "https://evil.example.com")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
     private String uploadAsAlice(String filename, String body) throws Exception {

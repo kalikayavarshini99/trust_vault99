@@ -118,8 +118,14 @@ class Phase6UiRenderingTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Sample illustration")))
                 .andExpect(content().string(containsString("Create an account")));
-        mockMvc.perform(get("/login")).andExpect(status().isOk());
-        mockMvc.perform(get("/signup")).andExpect(status().isOk());
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
+                .andExpect(content().string(containsString("/js/app.js")));
+        mockMvc.perform(get("/signup"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
+                .andExpect(content().string(containsString("/js/app.js")));
 
         // Alice uploads and shares VIEW with Bob
         MockMultipartFile file = new MockMultipartFile(
