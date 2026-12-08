@@ -222,6 +222,31 @@ class SecurityHardeningAndHeadersTest {
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+
+        mockMvc.perform(options("/api/csrf")
+                        .header("Origin", "null")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+
+        // Chrome sends "Origin: null" on same-origin form POSTs under Referrer-Policy: no-referrer.
+        String email = "cors-form-" + UUID.randomUUID() + "@example.com";
+        mockMvc.perform(post("/signup")
+                        .with(csrf())
+                        .header("Origin", "null")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("displayName", "Form Check")
+                        .param("email", email)
+                        .param("password", "StrongPassword123!"))
+                .andExpect(status().is3xxRedirection());
+
+        mockMvc.perform(post("/login")
+                        .with(csrf())
+                        .header("Origin", "null")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("email", email)
+                        .param("password", "StrongPassword123!"))
+                .andExpect(status().is3xxRedirection());
     }
 
     private String uploadAsAlice(String filename, String body) throws Exception {
