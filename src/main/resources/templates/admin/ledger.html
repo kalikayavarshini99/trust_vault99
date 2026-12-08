@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Audit ledger')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="form-stack">
+        <article class="card">
+            <div class="card-header">
+                <h2 class="card-title">HMAC chain verification</h2>
+                <form th:action="@{/admin/ledger/verify}" method="post">
+                    <button type="submit" class="btn btn-primary">Verify ledger chain</button>
+                </form>
+            </div>
+            <div class="flash" th:classappend="${verification.valid} ? '' : ' flash-error'">
+                <div class="actions-inline">
+                    <span class="badge"
+                          th:classappend="${verification.valid} ? ' badge-allowed' : ' badge-denied'"
+                          th:text="${verification.valid} ? 'VERIFIED' : 'BROKEN'">VERIFIED</span>
+                    <strong th:text="${verification.summary}">Verified through #0</strong>
+                    <span class="tabular muted">Total events: <span th:text="${verification.totalEvents}">1</span></span>
+                    <span class="tabular muted">Latest seq: <span th:text="${verification.latestSeq}">0</span></span>
+                    <span class="muted">Head MAC: <code class="mono" th:text="${@fmt.shortMac(verification.headMac)}">abcd…1234</code></span>
+                    <span class="muted">Checked: <span th:text="${@fmt.utc(verification.checkedAt)}">-</span></span>
+                </div>
+            </div>
+        </article>
+
+        <article class="card">
+            <div class="card-header">
+                <h2 class="card-title">Full ledger events</h2>
+                <form th:action="@{/admin/ledger}" method="get" class="form-row">
+                    <div class="field">
+                        <label for="ledger-action">Filter by action</label>
+                        <select id="ledger-action" name="action">
+                            <option value="">All actions</option>
+                            <option th:each="act : ${actions}"
+                                    th:value="${act}"
+                                    th:text="${act}"
+                                    th:selected="${selectedAction == act}">ACTION</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-secondary">Filter</button>
+                </form>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Seq</th>
+                        <th>Timestamp</th>
+                        <th>Actor</th>
+                        <th>Action</th>
+                        <th>Document</th>
+                        <th>Outcome</th>
+                        <th>Prev MAC</th>
+                        <th>MAC</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="ev : ${eventsPage.content}">
+                        <td class="mono tabular" th:text="'#' + ${ev.seq}">#0</td>
+                        <td class="tabular" th:text="${@fmt.utc(ev.at)}">time</td>
+                        <td th:text="${ev.actorEmail}">actor</td>
+                        <td><span class="badge badge-action" th:text="${ev.action}">ACTION</span></td>
+                        <td th:text="${ev.documentName != null ? ev.documentName : '-'}">-</td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${ev.outcome.name() == 'ALLOWED'} ? ' badge-allowed' : ' badge-denied'"
+                                  th:text="${ev.outcome}">ALLOWED</span>
+                        </td>
+                        <td class="mono" th:text="${@fmt.shortMac(ev.prevMac)}">0000…0000</td>
+                        <td class="mono" th:text="${@fmt.shortMac(ev.mac)}">abcd…1234</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pagination" th:if="${eventsPage.totalPages > 1}">
+                <a class="btn btn-secondary btn-sm"
+                   th:if="${eventsPage.hasPrevious()}"
+                   th:href="@{/admin/ledger(action=${selectedAction},page=${eventsPage.number - 1})}">Previous</a>
+                <span class="muted" th:text="'Page ' + (${eventsPage.number + 1}) + ' of ' + ${eventsPage.totalPages}">Page 1</span>
+                <a class="btn btn-secondary btn-sm"
+                   th:if="${eventsPage.hasNext()}"
+                   th:href="@{/admin/ledger(action=${selectedAction},page=${eventsPage.number + 1})}">Next</a>
+            </div>
+        </article>
+    </section>
+</div>
+</body>
+</html>

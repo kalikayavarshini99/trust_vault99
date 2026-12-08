@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Upload document')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title">Upload private document</h2>
+        </div>
+
+        <div class="flash flash-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+        <form th:action="@{/upload}" method="post" enctype="multipart/form-data" class="form-stack">
+            <div class="dropzone" data-dropzone>
+                <label for="file">Select a file to store privately in TrustVault</label>
+                <input id="file" name="file" type="file" required data-file-input>
+                <p class="muted" data-file-label>PDF, PNG, JPEG, TXT, MD, or CSV · max 10 MB · magic bytes verified</p>
+            </div>
+            <div class="actions-inline">
+                <button type="submit" class="btn btn-primary">Upload privately</button>
+                <a class="btn btn-secondary" th:href="@{/documents}">Cancel</a>
+            </div>
+        </form>
+    </section>
+</div>
+</body>
+</html>

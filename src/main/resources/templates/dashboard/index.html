@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Overview')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="form-stack">
+        <div class="kpi-grid">
+            <article class="card">
+                <div class="kpi-value" th:text="${dashboard.ownedDocuments}">0</div>
+                <div class="kpi-label">Documents you own</div>
+            </article>
+            <article class="card">
+                <div class="kpi-value" th:text="${dashboard.sharedWithMe}">0</div>
+                <div class="kpi-label">Shared with you</div>
+            </article>
+            <article class="card">
+                <div class="kpi-value" th:text="${dashboard.activeGrantsGiven}">0</div>
+                <div class="kpi-label">Active grants you created</div>
+            </article>
+            <article class="card">
+                <div class="kpi-value" th:text="${dashboard.eventsLast7Days}">0</div>
+                <div class="kpi-label">Events on your documents (7 days)</div>
+            </article>
+        </div>
+
+        <article class="card" th:if="${dashboard.adminLedgerStatus != null}">
+            <div class="card-header">
+                <h2 class="card-title">Ledger integrity</h2>
+                <a class="btn btn-secondary btn-sm" th:href="@{/admin/ledger}">Open ledger</a>
+            </div>
+            <div class="actions-inline">
+                <span class="badge"
+                      th:classappend="${dashboard.adminLedgerStatus.valid} ? ' badge-allowed' : ' badge-denied'"
+                      th:text="${dashboard.adminLedgerStatus.valid} ? 'VERIFIED' : 'BROKEN'">VERIFIED</span>
+                <strong th:text="${dashboard.adminLedgerStatus.summary}">Verified through #0</strong>
+                <span class="muted">Head MAC:</span>
+                <code class="mono" th:text="${@fmt.shortMac(dashboard.adminLedgerStatus.headMac)}">abcd…1234</code>
+                <span class="muted">Checked: <span th:text="${@fmt.utc(dashboard.adminLedgerStatus.checkedAt)}">-</span></span>
+            </div>
+        </article>
+
+        <article class="card">
+            <div class="card-header">
+                <h2 class="card-title">Recent activity</h2>
+                <a class="btn btn-secondary btn-sm" th:href="@{/activity}">View all</a>
+            </div>
+
+            <div class="empty-state" th:if="${#lists.isEmpty(dashboard.recentActivity)}">
+                No activity recorded on your documents yet. <a th:href="@{/upload}">Upload a document</a> to get started.
+            </div>
+
+            <div class="table-wrap" th:if="${!#lists.isEmpty(dashboard.recentActivity)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Actor</th>
+                        <th>Action</th>
+                        <th>Document</th>
+                        <th>Outcome</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="ev : ${dashboard.recentActivity}">
+                        <td class="tabular" th:text="${@fmt.utc(ev.at)}">time</td>
+                        <td th:text="${ev.actorEmail}">actor</td>
+                        <td><span class="badge badge-action" th:text="${ev.action}">ACTION</span></td>
+                        <td th:text="${ev.documentName != null ? ev.documentName : '-'}">doc</td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${ev.outcome.name() == 'ALLOWED'} ? ' badge-allowed' : ' badge-denied'"
+                                  th:text="${ev.outcome}">ALLOWED</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </section>
+</div>
+</body>
+</html>

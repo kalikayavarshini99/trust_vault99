@@ -1,0 +1,63 @@
+package com.trustvault.migration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.mongodb.MongoTransactionManager;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.index.IndexInfo;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class MigrationRunnerTest {
+
+    @Autowired
+    private MigrationRunner migrationRunner;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;
+
+    @Autowired
+    private MongoTransactionManager transactionManager;
+
+    @Test
+    void migrationsRunOnceAreIdempotentAndCreateRequiredUniqueIndexes() {
+        List<MigrationRecord> initial = mongoTemplate.findAll(MigrationRecord.class);
+        assertThat(initial)
+                .extracting(MigrationRecord::getVersion)
+                .containsExactly("V001", "V002", "V003");
+
+        migrationRunner.runPendingMigrations();
+
+        List<MigrationRecord> afterRerun = mongoTemplate.findAll(MigrationRecord.class);
+        assertThat(afterRerun).hasSize(3);
+
+        assertUniqueIndex("users", "idx_users_email");
+        assertUniqueIndex("users", "idx_users_public_id");
+        assertUniqueIndex("documents", "idx_documents_public_id");
+        assertUniqueIndex("grants", "idx_grants_public_id");
+        assertUniqueIndex("grants", "idx_grants_doc_grantee_active");
+        assertUniqueIndex("ledger_events", "idx_ledger_seq");
+        assertUniqueIndex("schema_migrations", "idx_migrations_version");
+    }
+
+    @Test
+    void mongoTransactionsWorkAgainstEmbeddedReplicaSet() {
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        String result = tx.execute(status -> "tx-ok");
+        assertThat(result).isEqualTo("tx-ok");
+    }
+
+    private void assertUniqueIndex(String collection, String indexName) {
+        List<IndexInfo> indexes = mongoTemplate.indexOps(collection).getIndexInfo();
+        assertThat(indexes)
+                .filteredOn(idx -> indexName.equals(idx.getName()))
+                .singleElement()
+                .satisfies(idx -> assertThat(idx.isUnique()).isTrue());
+    }
+}

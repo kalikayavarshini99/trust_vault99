@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service unavailable · TrustVault</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
+</head>
+<body>
+<main class="auth-shell">
+    <section class="auth-card">
+        <a class="brand" th:href="@{/}"><span>TrustVault</span></a>
+        <h1>503 · Service unavailable</h1>
+        <p class="tagline">The audit ledger could not record this request, so access was refused.</p>
+        <a class="btn-primary" th:href="@{/documents}">Return to documents</a>
+    </section>
+</main>
+</body>
+</html>

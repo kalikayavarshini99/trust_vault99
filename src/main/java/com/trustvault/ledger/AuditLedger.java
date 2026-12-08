@@ -1,0 +1,217 @@
+package com.trustvault.ledger;
+
+import com.mongodb.MongoException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.TransientDataAccessException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.MongoTransactionManager;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Append-only tamper-evident audit ledger backed exclusively by MongoTemplate.insert.
+ * Never extends MongoRepository or CrudRepository and exposes no update, delete, or save methods.
+ */
+@Service
+public class AuditLedger {
+
+    public static final int MAX_RETRIES = 3;
+
+    private final MongoTemplate mongoTemplate;
+    private final LedgerMac ledgerMac;
+    private final LedgerVerifier ledgerVerifier;
+    private final Clock clock;
+    private final TransactionTemplate requiresNewTx;
+    private final ReentrantLock appendLock = new ReentrantLock(true);
+
+    public AuditLedger(
+            MongoTemplate mongoTemplate,
+            LedgerMac ledgerMac,
+            LedgerVerifier ledgerVerifier,
+            MongoTransactionManager transactionManager,
+            Clock clock) {
+        this.mongoTemplate = mongoTemplate;
+        this.ledgerMac = ledgerMac;
+        this.ledgerVerifier = ledgerVerifier;
+        this.clock = clock;
+        this.requiresNewTx = new TransactionTemplate(transactionManager);
+        this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    public void initGenesisIfAbsent() {
+        appendLock.lock();
+        try {
+            boolean exists = mongoTemplate.exists(
+                    Query.query(Criteria.where("seq").is(0L)),
+                    LedgerEvent.class);
+            if (exists) {
+                return;
+            }
+            Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
+            String mac = ledgerMac.compute(
+                    0L, now, "system", "system@trustvault.local",
+                    LedgerAction.USER_REGISTERED, null, null, null,
+                    "genesis", LedgerOutcome.ALLOWED, "127.0.0.1", LedgerMac.GENESIS_PREV_MAC);
+            LedgerEvent genesis = new LedgerEvent(
+                    0L, now, "system", "system@trustvault.local",
+                    LedgerAction.USER_REGISTERED, null, null, null,
+                    "genesis", LedgerOutcome.ALLOWED, "127.0.0.1", LedgerMac.GENESIS_PREV_MAC, mac);
+            mongoTemplate.insert(genesis);
+        } finally {
+            appendLock.unlock();
+        }
+    }
+
+    public <T> T runInTransaction(TransactionTemplate txTemplate, Supplier<T> action) {
+        appendLock.lock();
+        try {
+            return withRetry(() -> txTemplate.execute(status -> action.get()));
+        } finally {
+            appendLock.unlock();
+        }
+    }
+
+    public LedgerEvent append(LedgerEntry entry) {
+        appendLock.lock();
+        try {
+            return withRetry(() -> insertNextEvent(entry));
+        } finally {
+            appendLock.unlock();
+        }
+    }
+
+    public LedgerEvent appendInsideTransaction(LedgerEntry entry) {
+        return insertNextEvent(entry);
+    }
+
+    public LedgerEvent appendIsolated(LedgerEntry entry) {
+        appendLock.lock();
+        try {
+            return withRetry(() -> requiresNewTx.execute(status -> insertNextEvent(entry)));
+        } finally {
+            appendLock.unlock();
+        }
+    }
+
+    public Page<LedgerEvent> readForDocument(String docPublicId, Pageable pageable) {
+        Criteria criteria = Criteria.where("documentId").is(docPublicId);
+        return pagedQuery(criteria, pageable);
+    }
+
+    public Page<LedgerEvent> readForDocuments(
+            Collection<String> docPublicIds,
+            LedgerAction actionFilter,
+            Pageable pageable) {
+        if (docPublicIds == null || docPublicIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        Criteria criteria = Criteria.where("documentId").in(docPublicIds);
+        if (actionFilter != null) {
+            criteria = criteria.and("action").is(actionFilter);
+        }
+        return pagedQuery(criteria, pageable);
+    }
+
+    public Page<LedgerEvent> readAll(LedgerAction actionFilter, Pageable pageable) {
+        Criteria criteria = new Criteria();
+        if (actionFilter != null) {
+            criteria = Criteria.where("action").is(actionFilter);
+        }
+        return pagedQuery(criteria, pageable);
+    }
+
+    public long countRecentForDocuments(Collection<String> docPublicIds, Instant since) {
+        if (docPublicIds == null || docPublicIds.isEmpty()) {
+            return 0L;
+        }
+        Criteria criteria = Criteria.where("documentId").in(docPublicIds)
+                .and("at").gte(since);
+        return mongoTemplate.count(Query.query(criteria), LedgerEvent.class);
+    }
+
+    public LedgerVerificationResult verify() {
+        return ledgerVerifier.verify(mongoTemplate);
+    }
+
+    private LedgerEvent insertNextEvent(LedgerEntry entry) {
+        Query latestQuery = new Query()
+                .with(Sort.by(Sort.Direction.DESC, "seq"))
+                .limit(1);
+        LedgerEvent latest = mongoTemplate.findOne(latestQuery, LedgerEvent.class);
+        if (latest == null) {
+            throw new IllegalStateException("Ledger genesis event (#0) is missing.");
+        }
+
+        long nextSeq = latest.getSeq() + 1L;
+        String prevMac = latest.getMac();
+        Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
+
+        String mac = ledgerMac.compute(
+                nextSeq,
+                now,
+                entry.actorId(),
+                entry.actorEmail(),
+                entry.action(),
+                entry.documentId(),
+                entry.documentName(),
+                entry.subjectUserId(),
+                entry.detail(),
+                entry.outcome(),
+                entry.ip(),
+                prevMac);
+
+        LedgerEvent event = new LedgerEvent(
+                nextSeq,
+                now,
+                entry.actorId(),
+                entry.actorEmail(),
+                entry.action(),
+                entry.documentId(),
+                entry.documentName(),
+                entry.subjectUserId(),
+                entry.detail(),
+                entry.outcome(),
+                entry.ip(),
+                prevMac,
+                mac);
+
+        return mongoTemplate.insert(event);
+    }
+
+    private Page<LedgerEvent> pagedQuery(Criteria criteria, Pageable pageable) {
+        Query countQuery = Query.query(criteria);
+        long total = mongoTemplate.count(countQuery, LedgerEvent.class);
+
+        Query pageQuery = Query.query(criteria)
+                .with(Sort.by(Sort.Direction.DESC, "seq"))
+                .with(pageable);
+        List<LedgerEvent> rows = mongoTemplate.find(pageQuery, LedgerEvent.class);
+        return new PageImpl<>(rows, pageable, total);
+    }
+
+    private <T> T withRetry(Supplier<T> work) {
+        RuntimeException lastError = null;
+        for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+            try {
+                return work.get();
+            } catch (DuplicateKeyException | TransientDataAccessException | MongoException ex) {
+                lastError = ex;
+            }
+        }
+        throw lastError;
+    }
+}

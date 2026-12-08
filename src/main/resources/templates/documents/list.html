@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('My documents')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title">Owned documents</h2>
+            <a class="btn btn-primary" th:href="@{/upload}">Upload document</a>
+        </div>
+
+        <div class="empty-state" th:if="${#lists.isEmpty(documents)}">
+            <p>You have not uploaded any confidential documents yet.</p>
+            <a class="btn btn-primary" th:href="@{/upload}">Upload your first document</a>
+        </div>
+
+        <div class="table-wrap" th:if="${!#lists.isEmpty(documents)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Document name</th>
+                    <th>Type</th>
+                    <th>Size</th>
+                    <th>Shared with</th>
+                    <th>Uploaded</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="doc : ${documents}">
+                    <td>
+                        <a th:href="@{/d/{id}(id=${doc.publicId})}" th:text="${doc.fileName}">file.pdf</a>
+                        <div class="mono muted" th:text="${doc.publicId}">doc_...</div>
+                    </td>
+                    <td th:text="${doc.contentType}">application/pdf</td>
+                    <td class="tabular" th:text="${@fmt.bytes(doc.sizeBytes)}">0 B</td>
+                    <td class="tabular">
+                        <span class="badge badge-action"
+                              th:text="${(grantCounts.get(doc.publicId) != null ? grantCounts.get(doc.publicId) : 0) + ' active'}">0 active</span>
+                    </td>
+                    <td class="tabular" th:text="${@fmt.utc(doc.createdAt)}">time</td>
+                    <td>
+                        <div class="actions-inline">
+                            <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}(id=${doc.publicId})}">Open</a>
+                            <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}/download(id=${doc.publicId})}">Download</a>
+                            <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}/trail(id=${doc.publicId})}">Trail</a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create an account · TrustVault</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
+</head>
+<body>
+<main class="auth-shell">
+    <section class="auth-card">
+        <a class="brand" th:href="@{/}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z"/>
+                <circle cx="12" cy="10.5" r="1.8"/>
+                <path d="M12 12.3v3.2"/>
+            </svg>
+            <span>TrustVault</span>
+        </a>
+        <p class="tagline">Share a file. Take it back. Prove who opened it.</p>
+        <h1>Create an account</h1>
+
+        <div class="alert alert-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+        <form th:action="@{/signup}" th:object="${signupRequest}" method="post" class="auth-form">
+            <div class="field">
+                <label for="displayName">Display name</label>
+                <input id="displayName" th:field="*{displayName}" type="text" autocomplete="name" required>
+                <span class="field-error" th:if="${#fields.hasErrors('displayName')}" th:errors="*{displayName}"></span>
+            </div>
+            <div class="field">
+                <label for="email">Email</label>
+                <input id="email" th:field="*{email}" type="email" autocomplete="email" required>
+                <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+            </div>
+            <div class="field">
+                <label for="password">Password (minimum 10 characters)</label>
+                <input id="password" th:field="*{password}" type="password" autocomplete="new-password" minlength="10" required>
+                <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+            </div>
+            <button type="submit" class="btn-primary">Create an account</button>
+        </form>
+
+        <p class="auth-switch">Already have an account? <a th:href="@{/login}">Sign in</a></p>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,12 @@
+spring:
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/trustvault_dev}
+
+trustvault:
+  ledger-key: ${TV_LEDGER_KEY:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+  admin:
+    email: ${TV_ADMIN_EMAIL:admin@trustvault.local}
+    password: ${TV_ADMIN_PASSWORD:DevAdminPass123!}
+  session:
+    cookie-name: TV_SESSION
+    secure-cookie: false

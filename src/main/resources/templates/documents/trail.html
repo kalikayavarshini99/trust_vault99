@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Document trail')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title" th:text="${doc.fileName}">Document</h2>
+                <div class="mono muted" th:text="${doc.publicId}">doc_...</div>
+            </div>
+            <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}(id=${doc.publicId})}">Back to document</a>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Seq</th>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Detail</th>
+                    <th>Outcome</th>
+                    <th>MAC</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="ev : ${eventsPage.content}">
+                    <td class="mono tabular" th:text="'#' + ${ev.seq}">#0</td>
+                    <td class="tabular" th:text="${@fmt.utc(ev.at)}">time</td>
+                    <td th:text="${ev.actorEmail}">actor</td>
+                    <td><span class="badge badge-action" th:text="${ev.action}">ACTION</span></td>
+                    <td th:text="${ev.detail != null ? ev.detail : '-'}">detail</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${ev.outcome.name() == 'ALLOWED'} ? ' badge-allowed' : ' badge-denied'"
+                              th:text="${ev.outcome}">ALLOWED</span>
+                    </td>
+                    <td class="mono" th:text="${@fmt.shortMac(ev.mac)}">abcd…1234</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination" th:if="${eventsPage.totalPages > 1}">
+            <a class="btn btn-secondary btn-sm"
+               th:if="${eventsPage.hasPrevious()}"
+               th:href="@{/d/{id}/trail(id=${doc.publicId},page=${eventsPage.number - 1})}">Previous</a>
+            <span class="muted" th:text="'Page ' + (${eventsPage.number + 1}) + ' of ' + ${eventsPage.totalPages}">Page 1</span>
+            <a class="btn btn-secondary btn-sm"
+               th:if="${eventsPage.hasNext()}"
+               th:href="@{/d/{id}/trail(id=${doc.publicId},page=${eventsPage.number + 1})}">Next</a>
+        </div>
+    </section>
+</div>
+</body>
+</html>

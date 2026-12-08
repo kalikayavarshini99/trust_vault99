@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unexpected error · TrustVault</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
+</head>
+<body>
+<main class="auth-shell">
+    <section class="auth-card">
+        <a class="brand" th:href="@{/}"><span>TrustVault</span></a>
+        <h1>500 · Something went wrong</h1>
+        <p class="tagline">An unexpected error occurred while processing your request.</p>
+        <p class="auth-switch" th:if="${correlationId}">Reference: <code th:text="${correlationId}">id</code></p>
+        <a class="btn-primary" th:href="@{/}">Return home</a>
+    </section>
+</main>
+</body>
+</html>

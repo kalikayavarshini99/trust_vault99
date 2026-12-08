@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrustVault · Share a file. Take it back. Prove who opened it.</title>
+    <link rel="stylesheet" th:href="@{/css/landing.css}">
+</head>
+<body>
+<header class="landing-header">
+    <a class="brand-mark" th:href="@{/}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z"/>
+            <circle cx="12" cy="10.5" r="1.8"/>
+            <path d="M12 12.3v3.2"/>
+        </svg>
+        <span>TrustVault</span>
+    </a>
+</header>
+
+<main class="landing-main">
+    <section class="hero-grid">
+        <div>
+            <h1 class="hero-title">Share a file. Take it back. Prove who opened it.</h1>
+            <p class="hero-copy">
+                TrustVault keeps confidential documents private until you share them, with view-only or
+                download access per person. Revoking access works on the very next request, and every upload,
+                share, view and download is written to a sealed record nobody can quietly edit.
+            </p>
+            <div class="hero-actions">
+                <a class="btn btn-navy" th:href="@{/signup}">Create an account</a>
+                <a class="btn btn-outline" th:href="@{/login}">Sign in</a>
+            </div>
+        </div>
+
+        <aside class="sample-card" aria-label="Sample document audit chain illustration">
+            <div class="sample-card-head">
+                <h2>The record for one document</h2>
+                <span class="sample-tag">Sample illustration</span>
+            </div>
+            <p class="sample-sub">
+                Each entry carries its own fingerprint and the one before it. Change any entry and the chain no longer adds up.
+            </p>
+            <ol class="sample-list">
+                <li class="sample-item">
+                    <span class="sample-dot" aria-hidden="true"></span>
+                    <div>
+                        <div class="sample-title">Uploaded Q3-board-pack.pdf</div>
+                        <div class="sample-meta">Asha</div>
+                    </div>
+                    <div class="sample-hash">
+                        <div>#a41f09c2</div>
+                        <div class="sample-follows">follows #5d20b8e1</div>
+                    </div>
+                </li>
+                <li class="sample-item">
+                    <span class="sample-dot" aria-hidden="true"></span>
+                    <div>
+                        <div class="sample-title">Shared</div>
+                        <div class="sample-meta">Asha, with Bala, view only</div>
+                    </div>
+                    <div class="sample-hash">
+                        <div>#c7e3d1a8</div>
+                        <div class="sample-follows">follows #a41f09c2</div>
+                    </div>
+                </li>
+                <li class="sample-item">
+                    <span class="sample-dot" aria-hidden="true"></span>
+                    <div>
+                        <div class="sample-title">Opened</div>
+                        <div class="sample-meta">Bala</div>
+                    </div>
+                    <div class="sample-hash">
+                        <div>#19b6f4e2</div>
+                        <div class="sample-follows">follows #c7e3d1a8</div>
+                    </div>
+                </li>
+                <li class="sample-item is-before-refused">
+                    <span class="sample-dot" aria-hidden="true"></span>
+                    <div>
+                        <div class="sample-title">Revoked access</div>
+                        <div class="sample-meta">Asha, Bala's access ended</div>
+                    </div>
+                    <div class="sample-hash">
+                        <div>#e2087cb5</div>
+                        <div class="sample-follows">follows #19b6f4e2</div>
+                    </div>
+                </li>
+                <li class="sample-item is-refused">
+                    <span class="sample-dot" aria-hidden="true"></span>
+                    <div>
+                        <div class="sample-title">Bala tried the old link: refused</div>
+                        <div class="sample-meta">Server answered 404</div>
+                    </div>
+                    <div class="sample-hash">
+                        <div class="sample-follows">not in the chain</div>
+                    </div>
+                </li>
+            </ol>
+        </aside>
+    </section>
+
+    <section class="pillars" aria-label="Security guarantees">
+        <div class="pillar">
+            <h3>Checked on the server, every time</h3>
+            <p>Live database authorization on every UI and API request.</p>
+        </div>
+        <div class="pillar">
+            <h3>No public links</h3>
+            <p>Files are streamed only through authenticated routes.</p>
+        </div>
+        <div class="pillar">
+            <h3>View or download, per person</h3>
+            <p>Viewers get watermarked previews, never raw file bytes.</p>
+        </div>
+        <div class="pillar">
+            <h3>Tamper-evident audit trail</h3>
+            <p>HMAC-SHA256 chained ledger entries catch silent edits.</p>
+        </div>
+    </section>
+</main>
+</body>
+</html>

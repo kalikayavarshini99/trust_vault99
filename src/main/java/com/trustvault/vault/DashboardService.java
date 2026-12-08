@@ -1,0 +1,74 @@
+package com.trustvault.vault;
+
+import com.trustvault.access.SharingService;
+import com.trustvault.common.dto.LedgerEventSummary;
+import com.trustvault.identity.VaultPrincipal;
+import com.trustvault.ledger.AuditLedger;
+import com.trustvault.ledger.LedgerVerificationResult;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+
+/**
+ * Computes live dashboard KPIs, recent document activity, and admin ledger summary
+ * strictly from authorized services and MongoDB data.
+ */
+@Service
+public class DashboardService {
+
+    private final DocumentService documentService;
+    private final SharingService sharingService;
+    private final AuditLedger auditLedger;
+    private final Clock clock;
+
+    public DashboardService(
+            DocumentService documentService,
+            SharingService sharingService,
+            AuditLedger auditLedger,
+            Clock clock) {
+        this.documentService = documentService;
+        this.sharingService = sharingService;
+        this.auditLedger = auditLedger;
+        this.clock = clock;
+    }
+
+    public DashboardView buildOverview(VaultPrincipal actor) {
+        int ownedCount = documentService.listOwned(actor).size();
+        int sharedWithMeCount = sharingService.listSharedWithMe(actor).size();
+        long activeGrantsGiven = sharingService.countActiveGrantsGivenBy(actor);
+
+        List<String> allOwnedDocIds = documentService.listAllOwnedDocumentIds(actor);
+        Instant sevenDaysAgo = Instant.now(clock).minus(Duration.ofDays(7));
+        long recentEventsCount = auditLedger.countRecentForDocuments(allOwnedDocIds, sevenDaysAgo);
+
+        List<LedgerEventSummary> recentActivity = auditLedger
+                .readForDocuments(allOwnedDocIds, null, PageRequest.of(0, 8))
+                .getContent()
+                .stream()
+                .map(LedgerEventSummary::from)
+                .toList();
+
+        LedgerVerificationResult ledgerStatus = actor.isAdmin() ? auditLedger.verify() : null;
+
+        return new DashboardView(
+                ownedCount,
+                sharedWithMeCount,
+                activeGrantsGiven,
+                recentEventsCount,
+                recentActivity,
+                ledgerStatus);
+    }
+
+    public record DashboardView(
+            int ownedDocuments,
+            int sharedWithMe,
+            long activeGrantsGiven,
+            long eventsLast7Days,
+            List<LedgerEventSummary> recentActivity,
+            LedgerVerificationResult adminLedgerStatus
+    ) {
+    }
+}

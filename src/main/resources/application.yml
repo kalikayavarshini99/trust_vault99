@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: trustvault
+  data:
+    mongodb:
+      auto-index-creation: false
+      gridfs:
+        bucket: vault
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+trustvault:
+  ledger-key: ${TV_LEDGER_KEY:}
+  admin:
+    email: ${TV_ADMIN_EMAIL:}
+    password: ${TV_ADMIN_PASSWORD:}
+  session:
+    idle-timeout-minutes: 30
+    cookie-name: TV_SESSION
+    secure-cookie: false
+  upload:
+    max-size-bytes: 10485760

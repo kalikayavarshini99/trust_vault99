@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Shared with me')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title">Documents shared with you</h2>
+        </div>
+
+        <div class="empty-state" th:if="${#lists.isEmpty(sharedDocs)}">
+            No documents are currently shared with you.
+        </div>
+
+        <div class="table-wrap" th:if="${!#lists.isEmpty(sharedDocs)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Document name</th>
+                    <th>Owner</th>
+                    <th>Your access</th>
+                    <th>Shared at</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="item : ${sharedDocs}">
+                    <td>
+                        <a th:href="@{/d/{id}(id=${item.documentId})}" th:text="${item.fileName}">file</a>
+                        <div class="mono muted" th:text="${item.contentType} + ' · ' + ${@fmt.bytes(item.sizeBytes)}">type</div>
+                    </td>
+                    <td>
+                        <div th:text="${item.ownerDisplayName}">Owner</div>
+                        <div class="muted" th:text="${item.ownerEmail}">owner@example.com</div>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${item.level.name() == 'DOWNLOAD'} ? ' badge-download' : ' badge-view'"
+                              th:text="${item.level}">VIEW</span>
+                    </td>
+                    <td class="tabular" th:text="${@fmt.utc(item.grantedAt)}">time</td>
+                    <td>
+                        <div class="actions-inline">
+                            <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}(id=${item.documentId})}">Preview</a>
+                            <a class="btn btn-primary btn-sm"
+                               th:if="${item.level.name() == 'DOWNLOAD'}"
+                               th:href="@{/d/{id}/download(id=${item.documentId})}">Download</a>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+</body>
+</html>

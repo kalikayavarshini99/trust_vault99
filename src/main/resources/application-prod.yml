@@ -1,0 +1,15 @@
+spring:
+  mongodb:
+    uri: ${MONGODB_URI:}
+
+server:
+  forward-headers-strategy: framework
+
+trustvault:
+  ledger-key: ${TV_LEDGER_KEY:}
+  admin:
+    email: ${TV_ADMIN_EMAIL:}
+    password: ${TV_ADMIN_PASSWORD:}
+  session:
+    cookie-name: __Host-tv_session
+    secure-cookie: true

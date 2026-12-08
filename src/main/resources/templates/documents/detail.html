@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${doc.fileName})}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="form-stack">
+        <div class="flash flash-warn" th:if="${viewOnly}">
+            <strong>VIEW ONLY · download not permitted</strong> — this document is watermarked and streamed as a preview only.
+        </div>
+        <div class="flash" th:if="${shareSuccess}" th:text="${shareSuccess}"></div>
+        <div class="flash flash-error" th:if="${shareError}" th:text="${shareError}"></div>
+
+        <div class="two-col">
+            <article class="card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title" th:text="${doc.fileName}">Document</h2>
+                        <div class="muted">
+                            <span class="mono" th:text="${doc.publicId}">doc_...</span>
+                            · <span th:text="${doc.contentType}">application/pdf</span>
+                            · <span class="tabular" th:text="${@fmt.bytes(doc.sizeBytes)}">0 B</span>
+                        </div>
+                    </div>
+                    <div class="actions-inline">
+                        <span class="badge badge-owner" th:if="${isOwner}">OWNER</span>
+                        <span class="badge badge-download" th:if="${!isOwner and canDownload}">DOWNLOAD</span>
+                        <span class="badge badge-view" th:if="${viewOnly}">VIEW ONLY</span>
+                        <a class="btn btn-primary btn-sm"
+                           th:if="${canDownload}"
+                           th:href="@{/d/{id}/download(id=${doc.publicId})}">Download</a>
+                    </div>
+                </div>
+
+                <div class="preview-box">
+                    <p class="muted" th:text="${preview.watermark}">watermark</p>
+                    <p class="flash" th:if="${preview.notice}" th:text="${preview.notice}"></p>
+                    <div th:if="${preview.kind.name() == 'IMAGES'}">
+                        <img class="preview-image"
+                             th:each="imgUri : ${preview.imageDataUris}"
+                             th:src="${imgUri}"
+                             alt="Watermarked document preview">
+                    </div>
+                    <pre class="preview-text" th:if="${preview.kind.name() == 'TEXT'}" th:text="${preview.plainText}"></pre>
+                </div>
+
+                <p class="muted">SHA-256: <code class="mono" th:text="${doc.sha256}">sha256</code></p>
+            </article>
+
+            <aside class="form-stack" th:if="${canManage}">
+                <article class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Access permissions</h2>
+                    </div>
+
+                    <p class="muted" th:if="${#lists.isEmpty(grants)}">Not shared with anyone yet.</p>
+
+                    <div class="table-wrap" th:if="${!#lists.isEmpty(grants)}">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>Recipient</th>
+                                <th>Level</th>
+                                <th>Action</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="grant : ${grants}">
+                                <td>
+                                    <div th:text="${grant.granteeDisplayName}">Name</div>
+                                    <div class="muted" th:text="${grant.granteeEmail}">user@example.com</div>
+                                </td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${grant.level.name() == 'DOWNLOAD'} ? ' badge-download' : ' badge-view'"
+                                          th:text="${grant.level}">VIEW</span>
+                                </td>
+                                <td>
+                                    <form th:action="@{/d/{id}/grants/{uid}/revoke(id=${doc.publicId},uid=${grant.granteeId})}"
+                                          method="post"
+                                          data-confirm="Revoke access immediately for this user?">
+                                        <button type="submit" class="btn btn-danger btn-sm">Revoke</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <form th:action="@{/d/{id}/grants(id=${doc.publicId})}" method="post" class="form-stack">
+                        <div class="field">
+                            <label for="share-email">Share or update by email</label>
+                            <input id="share-email" name="email" type="email" placeholder="colleague@example.com" required>
+                        </div>
+                        <div class="field">
+                            <label for="share-level">Permission level</label>
+                            <select id="share-level" name="level">
+                                <option value="VIEW">VIEW (watermarked preview only)</option>
+                                <option value="DOWNLOAD">DOWNLOAD (preview + original file)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Save access</button>
+                    </form>
+                </article>
+
+                <article class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Document trail</h2>
+                        <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}/trail(id=${doc.publicId})}">Full trail</a>
+                    </div>
+                    <p class="muted" th:if="${#lists.isEmpty(recentTrail)}">No events yet.</p>
+                    <ul class="mini-timeline" th:if="${!#lists.isEmpty(recentTrail)}">
+                        <li th:each="ev : ${recentTrail}">
+                            <div class="actions-inline">
+                                <span class="badge badge-action" th:text="${ev.action}">ACTION</span>
+                                <span class="badge"
+                                      th:classappend="${ev.outcome.name() == 'ALLOWED'} ? ' badge-allowed' : ' badge-denied'"
+                                      th:text="${ev.outcome}">ALLOWED</span>
+                            </div>
+                            <div class="muted" th:text="${ev.actorEmail} + ' · ' + ${@fmt.utc(ev.at)}">actor</div>
+                        </li>
+                    </ul>
+                </article>
+
+                <article class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Danger zone</h2>
+                    </div>
+                    <form th:action="@{/d/{id}/delete(id=${doc.publicId})}"
+                          method="post"
+                          data-confirm="Delete this document permanently? Its GridFS bytes will be removed.">
+                        <button type="submit" class="btn btn-danger">Delete document</button>
+                    </form>
+                </article>
+            </aside>
+        </div>
+    </section>
+</div>
+</body>
+</html>

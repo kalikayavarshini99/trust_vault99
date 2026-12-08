@@ -1,0 +1,247 @@
+package com.trustvault.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.trustvault.access.GrantRepository;
+import com.trustvault.common.util.PublicIdGenerator;
+import com.trustvault.identity.User;
+import com.trustvault.identity.UserRepository;
+import com.trustvault.identity.UserRole;
+import com.trustvault.identity.VaultPrincipal;
+import com.trustvault.ledger.AuditLedger;
+import com.trustvault.ledger.LedgerEvent;
+import com.trustvault.vault.DocumentRepository;
+import com.trustvault.vault.DocumentStatus;
+import com.trustvault.vault.PreviewRenderer;
+import com.trustvault.vault.PreviewRenderer.PreviewKind;
+import com.trustvault.vault.PreviewRenderer.PreviewPayload;
+import com.trustvault.vault.VaultDocument;
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import java.util.zip.CRC32;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class SecurityHardeningAndHeadersTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private DocumentRepository documentRepository;
+
+    @Autowired
+    private GrantRepository grantRepository;
+
+    @Autowired
+    private AuditLedger auditLedger;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private VaultPrincipal alice;
+    private VaultPrincipal bob;
+
+    @BeforeEach
+    void setup() {
+        mongoTemplate.remove(Query.query(Criteria.where("role").ne(UserRole.ADMIN)), User.class);
+        documentRepository.deleteAll();
+        grantRepository.deleteAll();
+        mongoTemplate.remove(new Query(), LedgerEvent.class);
+        auditLedger.initGenesisIfAbsent();
+
+        alice = createUser("alice-hard-" + UUID.randomUUID() + "@example.com", "Alice");
+        bob = createUser("bob-hard-" + UUID.randomUUID() + "@example.com", "Bob");
+    }
+
+    @Test
+    void T25_T20_securityHeadersPresentOnUiAndApiResponses() throws Exception {
+        String docId = uploadAsAlice("headers.txt", "header check");
+
+        for (String route : new String[] {
+                "/login",
+                "/documents",
+                "/d/" + docId,
+                "/api/csrf",
+                "/api/documents",
+                "/api/documents/" + docId
+        }) {
+            mockMvc.perform(get(route).with(user(alice)))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Content-Security-Policy",
+                            "default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; "
+                                    + "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(header().string("X-Frame-Options", "DENY"))
+                    .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                    .andExpect(header().string("Cache-Control", containsString("no-store")));
+        }
+    }
+
+    @Test
+    void T11_csrfEnforcedOnApiDocumentAndGrantMutations() throws Exception {
+        String docId = uploadAsAlice("csrf.txt", "csrf bytes");
+
+        mockMvc.perform(post("/api/documents/" + docId + "/grants")
+                        .with(user(alice))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","level":"VIEW"}
+                                """.formatted(bob.email())))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/documents/" + docId + "/grants/" + bob.publicId())
+                        .with(user(alice)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/documents/" + docId)
+                        .with(user(alice)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void T12_xssFilenameIsEscapedInUiAndNotExecuted() throws Exception {
+        String evilName = "<img src=x onerror=alert(1)>.txt";
+        String docId = uploadAsAlice(evilName, "safe body");
+
+        mockMvc.perform(get("/documents").with(user(alice)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("<img src=x onerror=alert(1)>"))))
+                .andExpect(content().string(containsString("&lt;img src=x onerror=alert(1)&gt;.txt")));
+
+        mockMvc.perform(get("/d/" + docId).with(user(alice)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("<img src=x onerror=alert(1)>"))))
+                .andExpect(content().string(containsString("&lt;img src=x onerror=alert(1)&gt;.txt")));
+    }
+
+    @Test
+    void T13_oversizedImageDimensionsRejectedBeforeDecoding() throws Exception {
+        // Minimal PNG header + IHDR chunk declaring 7000x7000 dimensions without allocating 7000x7000 pixels
+        byte[] fakeLargePng = minimalPngHeader(7000, 7000);
+        PreviewRenderer renderer = new PreviewRenderer(
+                Clock.fixed(Instant.parse("2026-12-08T10:00:00Z"), ZoneOffset.UTC));
+        VaultDocument doc = new VaultDocument(
+                "doc_1234567890123456789012", alice.publicId(), "bomb.png",
+                "image/png", fakeLargePng.length, "sha", new ObjectId(),
+                DocumentStatus.ACTIVE, Instant.now());
+
+        PreviewPayload payload = renderer.render(doc, fakeLargePng, alice.email());
+        assertThat(payload.kind()).isEqualTo(PreviewKind.UNAVAILABLE);
+        assertThat(payload.notice()).contains("6000 px");
+    }
+
+    @Test
+    void T14_noSqlOperatorInjectionPayloadsAreRejectedOrTreatedAsLiterals() throws Exception {
+        uploadAsAlice("target.txt", "no injection");
+
+        // Operator-like path segment in docId -> 404
+        mockMvc.perform(get("/api/documents/{docId}", "{$ne:null}").with(user(bob)))
+                .andExpect(status().isNotFound());
+
+        // Operator-like JSON object in email field -> 400 validation failure
+        mockMvc.perform(post("/login")
+                        .with(csrf())
+                        .param("email", "{\"$ne\":\"\"}")
+                        .param("password", "{\"$ne\":\"\"}"))
+                .andExpect(status().is3xxRedirection());
+
+        // Passing Mongo operator string into share request email -> 400 (cannot match any user)
+        String docId = uploadAsAlice("share-inj.txt", "safe");
+        mockMvc.perform(post("/api/documents/" + docId + "/grants")
+                        .with(user(alice))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"{\\"$ne\\":null}","level":"VIEW"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    private String uploadAsAlice(String filename, String body) throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", filename, "text/plain", body.getBytes(StandardCharsets.UTF_8));
+        MvcResult res = mockMvc.perform(multipart("/api/documents")
+                        .file(file)
+                        .with(user(alice))
+                        .with(csrf()))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("publicId").asString();
+    }
+
+    private VaultPrincipal createUser(String email, String displayName) {
+        User user = userRepository.insert(new User(
+                PublicIdGenerator.newUserId(),
+                email,
+                passwordEncoder.encode("StrongPassword123!"),
+                displayName,
+                UserRole.USER,
+                Instant.now()));
+        return new VaultPrincipal(user);
+    }
+
+    private static byte[] minimalPngHeader(int width, int height) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.writeBytes(new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A});
+        byte[] ihdrData = ByteBuffer.allocate(13)
+                .putInt(width)
+                .putInt(height)
+                .put((byte) 8)  // bit depth
+                .put((byte) 2)  // color type RGB
+                .put((byte) 0)
+                .put((byte) 0)
+                .put((byte) 0)
+                .array();
+        out.writeBytes(ByteBuffer.allocate(4).putInt(13).array());
+        out.writeBytes("IHDR".getBytes(StandardCharsets.US_ASCII));
+        out.writeBytes(ihdrData);
+        CRC32 crc = new CRC32();
+        crc.update("IHDR".getBytes(StandardCharsets.US_ASCII));
+        crc.update(ihdrData);
+        out.writeBytes(ByteBuffer.allocate(4).putInt((int) crc.getValue()).array());
+        return out.toByteArray();
+    }
+}

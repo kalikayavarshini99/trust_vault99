@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Activity')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title">Activity on your documents</h2>
+            <form th:action="@{/activity}" method="get" class="form-row">
+                <div class="field">
+                    <label for="activity-action">Filter by action</label>
+                    <select id="activity-action" name="action">
+                        <option value="">All actions</option>
+                        <option th:each="act : ${actions}"
+                                th:value="${act}"
+                                th:text="${act}"
+                                th:selected="${selectedAction == act}">ACTION</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-secondary">Filter</button>
+            </form>
+        </div>
+
+        <div class="empty-state" th:if="${#lists.isEmpty(eventsPage.content)}">
+            No matching activity events found.
+        </div>
+
+        <div class="table-wrap" th:if="${!#lists.isEmpty(eventsPage.content)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Seq</th>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Document</th>
+                    <th>Outcome</th>
+                    <th>MAC</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="ev : ${eventsPage.content}">
+                    <td class="mono tabular" th:text="'#' + ${ev.seq}">#0</td>
+                    <td class="tabular" th:text="${@fmt.utc(ev.at)}">time</td>
+                    <td th:text="${ev.actorEmail}">actor</td>
+                    <td><span class="badge badge-action" th:text="${ev.action}">ACTION</span></td>
+                    <td th:text="${ev.documentName != null ? ev.documentName : '-'}">doc</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${ev.outcome.name() == 'ALLOWED'} ? ' badge-allowed' : ' badge-denied'"
+                              th:text="${ev.outcome}">ALLOWED</span>
+                    </td>
+                    <td class="mono" th:text="${@fmt.shortMac(ev.mac)}">abcd…1234</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination" th:if="${eventsPage.totalPages > 1}">
+            <a class="btn btn-secondary btn-sm"
+               th:if="${eventsPage.hasPrevious()}"
+               th:href="@{/activity(action=${selectedAction},page=${eventsPage.number - 1})}">Previous</a>
+            <span class="muted" th:text="'Page ' + (${eventsPage.number + 1}) + ' of ' + ${eventsPage.totalPages}">Page 1</span>
+            <a class="btn btn-secondary btn-sm"
+               th:if="${eventsPage.hasNext()}"
+               th:href="@{/activity(action=${selectedAction},page=${eventsPage.number + 1})}">Next</a>
+        </div>
+    </section>
+</div>
+</body>
+</html>

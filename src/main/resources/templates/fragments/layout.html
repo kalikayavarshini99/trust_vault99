@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title} + ' · TrustVault'">TrustVault</title>
+    <link rel="stylesheet" th:href="@{/css/vault.css}">
+    <script defer th:src="@{/js/app.js}"></script>
+</head>
+<body>
+<svg th:fragment="shieldIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z"/>
+    <circle cx="12" cy="10.5" r="1.8"/>
+    <path d="M12 12.3v3.2"/>
+</svg>
+
+<div th:fragment="shell(activeNav, pageTitle, content)" class="app-shell">
+    <aside class="sidebar" data-sidebar>
+        <div class="sidebar-head">
+            <a class="wordmark" th:href="@{/}">
+                <svg th:replace="~{fragments/layout :: shieldIcon}"></svg>
+                <span>TrustVault</span>
+            </a>
+            <button type="button" class="sidebar-close" data-nav-close aria-label="Close navigation">Close</button>
+        </div>
+
+        <nav aria-label="Main navigation">
+            <ul class="nav-list">
+                <li>
+                    <a class="nav-link" th:classappend="${activeNav == 'overview'} ? ' is-active' : ''"
+                       th:href="@{/}">Overview</a>
+                </li>
+                <li>
+                    <a class="nav-link" th:classappend="${activeNav == 'documents'} ? ' is-active' : ''"
+                       th:href="@{/documents}">My documents</a>
+                </li>
+                <li>
+                    <a class="nav-link" th:classappend="${activeNav == 'shared'} ? ' is-active' : ''"
+                       th:href="@{/shared}">Shared with me</a>
+                </li>
+                <li>
+                    <a class="nav-link" th:classappend="${activeNav == 'upload'} ? ' is-active' : ''"
+                       th:href="@{/upload}">Upload</a>
+                </li>
+                <li>
+                    <a class="nav-link" th:classappend="${activeNav == 'activity'} ? ' is-active' : ''"
+                       th:href="@{/activity}">Activity</a>
+                </li>
+                <li th:if="${isAdmin}">
+                    <a class="nav-link" th:classappend="${activeNav == 'ledger'} ? ' is-active' : ''"
+                       th:href="@{/admin/ledger}">Ledger</a>
+                </li>
+            </ul>
+        </nav>
+    </aside>
+
+    <div class="workspace">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button type="button" class="menu-toggle" data-nav-toggle aria-expanded="false">Menu</button>
+                <h1 class="page-title" th:text="${pageTitle}">Overview</h1>
+            </div>
+            <div class="topbar-right">
+                <div class="user-chip" th:if="${currentUserName}">
+                    <span th:text="${currentUserName}">User</span>
+                    <span class="badge"
+                          th:classappend="${isAdmin} ? ' badge-owner' : ' badge-action'"
+                          th:text="${currentUserRole}">USER</span>
+                </div>
+                <form th:action="@{/logout}" method="post">
+                    <button type="submit" class="btn btn-secondary btn-sm">Log out</button>
+                </form>
+            </div>
+        </header>
+
+        <main class="content" th:insert="${content}"></main>
+    </div>
+</div>
+</body>
+</html>
