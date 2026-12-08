@@ -13,11 +13,14 @@ RUN ./mvnw package -DskipTests -B
 FROM eclipse-temurin:21-jre-jammy AS runtime
 WORKDIR /app
 
+ENV SPRING_PROFILES_ACTIVE=prod
+
 RUN groupadd --system trustvault && useradd --system --gid trustvault trustvault
 COPY --from=build /app/target/*.jar app.jar
-RUN chown trustvault:trustvault app.jar
+COPY deployment/entrypoint.sh /app/entrypoint.sh
+RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod 755 /app/entrypoint.sh && chown trustvault:trustvault app.jar /app/entrypoint.sh
 
 USER trustvault
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+ENTRYPOINT ["/app/entrypoint.sh"]

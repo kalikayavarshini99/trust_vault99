@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   mongodb:
     uri: ${MONGODB_URI:mongodb://localhost:27017/trustvault_dev}
 
