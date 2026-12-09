@@ -9,6 +9,7 @@ import com.trustvault.ledger.LedgerEntry;
 import com.trustvault.ledger.LedgerOutcome;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Objects;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -51,11 +52,14 @@ public class SignupService {
             throw new RegistrationException(GENERIC_SIGNUP_ERROR);
         }
 
+        String encodedPassword = Objects.requireNonNull(
+                passwordEncoder.encode(request.password()),
+                "Password encoding failed");
         // AUTHZ: Public signup always assigns UserRole.USER; ADMIN is seeded only via V002_SeedAdmin.
         User user = new User(
                 PublicIdGenerator.newUserId(),
                 normalizedEmail,
-                passwordEncoder.encode(request.password()),
+                encodedPassword,
                 cleanName,
                 UserRole.USER,
                 Instant.now(clock));

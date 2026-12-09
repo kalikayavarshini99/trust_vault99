@@ -7,6 +7,7 @@ import com.trustvault.identity.UserRole;
 import com.trustvault.identity.VaultUserDetailsService;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -66,10 +67,13 @@ public class V002_SeedAdmin implements Migration {
                     "V002_SeedAdmin requires TV_ADMIN_EMAIL and TV_ADMIN_PASSWORD (min 10 chars).");
         }
 
+        String encodedPassword = Objects.requireNonNull(
+                passwordEncoder.encode(adminPassword),
+                "Admin password encoding failed");
         User admin = new User(
                 PublicIdGenerator.newUserId(),
                 adminEmail,
-                passwordEncoder.encode(adminPassword),
+                encodedPassword,
                 "TrustVault Admin",
                 UserRole.ADMIN,
                 Instant.now(clock));

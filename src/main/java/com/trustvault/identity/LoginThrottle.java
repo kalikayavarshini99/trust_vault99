@@ -1,12 +1,12 @@
 package com.trustvault.identity;
 
-import com.mongodb.DuplicateKeyException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.bson.types.ObjectId;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -115,8 +115,24 @@ public class LoginThrottle {
         public LoginThrottleEntry() {
         }
 
+        public ObjectId getId() {
+            return id;
+        }
+
+        public String getEmail() {
+            return email;
+        }
+
+        public String getIp() {
+            return ip;
+        }
+
         public List<Instant> getAttempts() {
             return attempts;
+        }
+
+        public Instant getExpiresAt() {
+            return expiresAt;
         }
     }
 }

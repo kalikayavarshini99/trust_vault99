@@ -319,7 +319,7 @@ class SecurityHardeningAndHeadersTest {
                             req.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/upload");
                             return req;
                         }))
-                .andExpect(status().isPayloadTooLarge())
+                .andExpect(status().isContentTooLarge())
                 .andExpect(content().string(containsString("413")))
                 .andExpect(content().string(containsString("10 MB")))
                 .andExpect(content().string(containsString("Back to upload")));

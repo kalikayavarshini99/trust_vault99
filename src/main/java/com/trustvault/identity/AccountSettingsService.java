@@ -3,6 +3,7 @@ package com.trustvault.identity;
 import com.trustvault.common.dto.SignupRequest;
 import com.trustvault.common.exception.RegistrationException;
 import java.time.Instant;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -61,7 +62,10 @@ public class AccountSettingsService {
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             throw new RegistrationException("Current password is incorrect.");
         }
-        user.updatePasswordHash(passwordEncoder.encode(newPassword));
+        String encodedPassword = Objects.requireNonNull(
+                passwordEncoder.encode(newPassword),
+                "Password encoding failed");
+        user.updatePasswordHash(encodedPassword);
         User saved = userRepository.save(user);
         refreshSecurityPrincipal(saved);
         log.info("Password updated for actor={}", saved.getPublicId());

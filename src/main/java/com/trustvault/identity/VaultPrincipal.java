@@ -1,10 +1,10 @@
 package com.trustvault.identity;
 
 import java.io.Serial;
-import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -14,14 +14,14 @@ import org.springframework.security.core.userdetails.UserDetails;
  * Authenticated principal stored inside the server-side Spring Session.
  * Contains only identity attributes, never document permissions or grants.
  */
-public final class VaultPrincipal implements UserDetails, CredentialsContainer, Serializable {
+public final class VaultPrincipal implements UserDetails, CredentialsContainer {
 
     @Serial
     private static final long serialVersionUID = 1L;
 
     private final String publicId;
     private final String email;
-    private String passwordHash;
+    private @Nullable String passwordHash;
     private final String displayName;
     private final UserRole role;
 
@@ -60,7 +60,7 @@ public final class VaultPrincipal implements UserDetails, CredentialsContainer, 
     }
 
     @Override
-    public String getPassword() {
+    public @Nullable String getPassword() {
         return passwordHash;
     }
 
@@ -95,7 +95,7 @@ public final class VaultPrincipal implements UserDetails, CredentialsContainer, 
     }
 
     @Override
-    public boolean equals(Object other) {
+    public boolean equals(@Nullable Object other) {
         if (this == other) {
             return true;
         }
