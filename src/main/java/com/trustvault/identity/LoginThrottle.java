@@ -1,84 +1,111 @@
 package com.trustvault.identity;
 
+import com.mongodb.DuplicateKeyException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import org.bson.types.ObjectId;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
 /**
- * Sliding-window login throttle: blocks after 5 failed attempts in 15 minutes per normalized email + IP.
+ * MongoDB-backed sliding-window login throttle: blocks after 5 failed attempts
+ * in 15 minutes per normalized email + IP across restarts and instances.
  */
 @Component
 public class LoginThrottle {
 
     public static final int MAX_FAILURES = 5;
     public static final Duration WINDOW = Duration.ofMinutes(15);
-    private static final int MAX_TRACKED_KEYS = 10_000;
 
+    private final MongoTemplate mongoTemplate;
     private final Clock clock;
-    private final Map<AttemptKey, Deque<Instant>> failures = new ConcurrentHashMap<>();
 
-    public LoginThrottle(Clock clock) {
+    public LoginThrottle(MongoTemplate mongoTemplate, Clock clock) {
+        this.mongoTemplate = mongoTemplate;
         this.clock = clock;
     }
 
     public boolean isBlocked(String rawEmail, String ip) {
-        AttemptKey key = AttemptKey.of(rawEmail, ip);
-        Deque<Instant> timestamps = failures.get(key);
-        if (timestamps == null) {
+        LoginThrottleEntry entry = mongoTemplate.findOne(keyQuery(rawEmail, ip), LoginThrottleEntry.class);
+        if (entry == null || entry.getAttempts() == null || entry.getAttempts().isEmpty()) {
             return false;
         }
         Instant cutoff = Instant.now(clock).minus(WINDOW);
-        synchronized (timestamps) {
-            prune(timestamps, cutoff);
-            return timestamps.size() >= MAX_FAILURES;
-        }
+        long activeFailures = entry.getAttempts().stream()
+                .filter(ts -> ts != null && ts.isAfter(cutoff))
+                .count();
+        return activeFailures >= MAX_FAILURES;
     }
 
-    public void recordFailure(String rawEmail, String ip) {
-        if (failures.size() >= MAX_TRACKED_KEYS) {
-            evictExpired();
-        }
-        AttemptKey key = AttemptKey.of(rawEmail, ip);
+    public synchronized void recordFailure(String rawEmail, String ip) {
+        String email = VaultUserDetailsService.normalizeEmail(rawEmail);
+        String safeIp = normalizeIp(ip);
         Instant now = Instant.now(clock);
         Instant cutoff = now.minus(WINDOW);
-        Deque<Instant> timestamps = failures.computeIfAbsent(key, ignored -> new ArrayDeque<>());
-        synchronized (timestamps) {
-            prune(timestamps, cutoff);
-            timestamps.addLast(now);
+
+        Query query = Query.query(Criteria.where("email").is(email).and("ip").is(safeIp));
+        LoginThrottleEntry existing = mongoTemplate.findOne(query, LoginThrottleEntry.class);
+
+        List<Instant> pruned = new ArrayList<>();
+        if (existing != null && existing.getAttempts() != null) {
+            for (Instant ts : existing.getAttempts()) {
+                if (ts != null && ts.isAfter(cutoff)) {
+                    pruned.add(ts);
+                }
+            }
+        }
+        pruned.add(now);
+
+        Update update = new Update()
+                .setOnInsert("email", email)
+                .setOnInsert("ip", safeIp)
+                .set("attempts", pruned)
+                .set("expiresAt", now.plus(WINDOW));
+        try {
+            mongoTemplate.upsert(query, update, LoginThrottleEntry.class);
+        } catch (DuplicateKeyException ignored) {
+            mongoTemplate.updateFirst(query, update, LoginThrottleEntry.class);
         }
     }
 
     public void reset(String rawEmail, String ip) {
-        failures.remove(AttemptKey.of(rawEmail, ip));
+        mongoTemplate.remove(keyQuery(rawEmail, ip), LoginThrottleEntry.class);
     }
 
-    private void evictExpired() {
-        Instant cutoff = Instant.now(clock).minus(WINDOW);
-        failures.entrySet().removeIf(entry -> {
-            Deque<Instant> q = entry.getValue();
-            synchronized (q) {
-                prune(q, cutoff);
-                return q.isEmpty();
-            }
-        });
+    private static Query keyQuery(String rawEmail, String ip) {
+        return Query.query(Criteria.where("email")
+                .is(VaultUserDetailsService.normalizeEmail(rawEmail))
+                .and("ip")
+                .is(normalizeIp(ip)));
     }
 
-    private static void prune(Deque<Instant> timestamps, Instant cutoff) {
-        while (!timestamps.isEmpty() && !timestamps.peekFirst().isAfter(cutoff)) {
-            timestamps.removeFirst();
+    private static String normalizeIp(String ip) {
+        return (ip == null || ip.isBlank()) ? "unknown" : ip.trim();
+    }
+
+    @Document("login_throttle")
+    public static class LoginThrottleEntry {
+
+        @Id
+        private ObjectId id;
+        private String email;
+        private String ip;
+        private List<Instant> attempts;
+        private Instant expiresAt;
+
+        public LoginThrottleEntry() {
         }
-    }
 
-    private record AttemptKey(String email, String ip) {
-        static AttemptKey of(String rawEmail, String ip) {
-            String normalizedEmail = VaultUserDetailsService.normalizeEmail(rawEmail);
-            String safeIp = ip == null ? "unknown" : ip.trim();
-            return new AttemptKey(normalizedEmail, safeIp);
+        public List<Instant> getAttempts() {
+            return attempts;
         }
     }
 }

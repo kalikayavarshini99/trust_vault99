@@ -74,4 +74,12 @@ public class User {
     public void markNotificationsSeen(Instant seenAt) {
         this.notificationsSeenAt = seenAt;
     }
+
+    public void updateDisplayName(String displayName) {
+        this.displayName = displayName;
+    }
+
+    public void updatePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
 }

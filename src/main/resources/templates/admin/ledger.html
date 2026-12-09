@@ -4,6 +4,25 @@
 <body>
 <div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
     <section class="form-stack">
+        <div class="kpi-grid" th:if="${adminMetrics != null}">
+            <article class="card">
+                <div class="kpi-value" th:text="${adminMetrics.registeredUsers}">0</div>
+                <div class="kpi-label">Registered accounts</div>
+            </article>
+            <article class="card">
+                <div class="kpi-value" th:text="${adminMetrics.activeDocuments}">0</div>
+                <div class="kpi-label">Active vault documents</div>
+            </article>
+            <article class="card">
+                <div class="kpi-value" th:text="${adminMetrics.activeGrants}">0</div>
+                <div class="kpi-label">Active sharing grants</div>
+            </article>
+            <article class="card">
+                <div class="kpi-value" th:text="${verification.totalEvents}">1</div>
+                <div class="kpi-label">Ledger events</div>
+            </article>
+        </div>
+
         <article class="card">
             <div class="card-header">
                 <h2 class="card-title">HMAC chain verification</h2>

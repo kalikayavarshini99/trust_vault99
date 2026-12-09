@@ -85,6 +85,33 @@ public class LedgerMac {
                 event.getMac().getBytes(StandardCharsets.UTF_8));
     }
 
+    public String computeCheckpointMac(long seq, String headMac, Instant at) {
+        long atMillis = at == null ? 0L : at.truncatedTo(ChronoUnit.MILLIS).toEpochMilli();
+        String canonical = String.join("|",
+                "CHECKPOINT",
+                Long.toString(seq),
+                escape(headMac),
+                Long.toString(atMillis));
+        try {
+            Mac mac = Mac.getInstance(HMAC_ALG);
+            mac.init(new SecretKeySpec(keyBytes, HMAC_ALG));
+            byte[] raw = mac.doFinal(canonical.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(raw);
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("Unable to compute ledger checkpoint HMAC-SHA256", ex);
+        }
+    }
+
+    public boolean matchesCheckpoint(LedgerCheckpoint checkpoint) {
+        if (checkpoint == null || checkpoint.getHeadMac() == null || checkpoint.getCheckpointMac() == null) {
+            return false;
+        }
+        String expected = computeCheckpointMac(checkpoint.getSeq(), checkpoint.getHeadMac(), checkpoint.getAt());
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                checkpoint.getCheckpointMac().getBytes(StandardCharsets.UTF_8));
+    }
+
     public static String canonicalize(
             long seq,
             Instant at,

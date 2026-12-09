@@ -8,6 +8,7 @@ import com.trustvault.identity.VaultPrincipal;
 import com.trustvault.ledger.AuditLedger;
 import com.trustvault.ledger.LedgerAction;
 import com.trustvault.ledger.LedgerVerificationResult;
+import com.trustvault.vault.DashboardService;
 import com.trustvault.vault.DocumentService;
 import com.trustvault.vault.VaultDocument;
 import java.util.List;
@@ -31,14 +32,17 @@ public class ActivityAndLedgerUiController {
 
     private final Gatekeeper gatekeeper;
     private final DocumentService documentService;
+    private final DashboardService dashboardService;
     private final AuditLedger auditLedger;
 
     public ActivityAndLedgerUiController(
             Gatekeeper gatekeeper,
             DocumentService documentService,
+            DashboardService dashboardService,
             AuditLedger auditLedger) {
         this.gatekeeper = gatekeeper;
         this.documentService = documentService;
+        this.dashboardService = dashboardService;
         this.auditLedger = auditLedger;
     }
 
@@ -93,6 +97,7 @@ public class ActivityAndLedgerUiController {
         }
         model.addAttribute("activeNav", "ledger");
         model.addAttribute("pageTitle", "Audit ledger");
+        model.addAttribute("adminMetrics", dashboardService.buildAdminMetrics());
         model.addAttribute("eventsPage", events);
         model.addAttribute("actions", LedgerAction.values());
         model.addAttribute("selectedAction", action);

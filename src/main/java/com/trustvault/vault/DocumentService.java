@@ -116,13 +116,22 @@ public class DocumentService {
 
     public OwnedSnapshot getOwnedSnapshot(VaultPrincipal actor) {
         List<VaultDocument> allOwned = documentRepository.findByOwnerId(actor.publicId());
-        int activeCount = (int) allOwned.stream()
-                .filter(doc -> doc.getStatus() == DocumentStatus.ACTIVE)
-                .count();
+        int activeCount = 0;
+        long activeStorageBytes = 0L;
+        for (VaultDocument doc : allOwned) {
+            if (doc.getStatus() == DocumentStatus.ACTIVE) {
+                activeCount++;
+                activeStorageBytes += doc.getSizeBytes();
+            }
+        }
         List<String> allIds = allOwned.stream()
                 .map(VaultDocument::getPublicId)
                 .toList();
-        return new OwnedSnapshot(activeCount, allIds);
+        return new OwnedSnapshot(activeCount, activeStorageBytes, allIds);
+    }
+
+    public long countActiveDocuments() {
+        return documentRepository.countByStatus(DocumentStatus.ACTIVE);
     }
 
     public Decision getMetadata(VaultPrincipal actor, String docPublicId) {
@@ -221,7 +230,7 @@ public class DocumentService {
         return URLEncoder.encode(safe, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    public record OwnedSnapshot(int activeCount, List<String> allDocumentIds) {
+    public record OwnedSnapshot(int activeCount, long activeStorageBytes, List<String> allDocumentIds) {
     }
 
     public record ViewResult(Decision decision, PreviewPayload preview) {

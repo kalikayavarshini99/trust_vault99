@@ -22,4 +22,6 @@ public interface GrantRepository extends MongoRepository<AccessGrant, ObjectId> 
     List<AccessGrant> findByDocumentIdInAndStatus(Collection<String> documentIds, GrantStatus status);
 
     long countByGrantedByAndStatus(String grantedBy, GrantStatus status);
+
+    long countByStatus(GrantStatus status);
 }

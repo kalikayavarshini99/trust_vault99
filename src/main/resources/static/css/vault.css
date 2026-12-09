@@ -252,6 +252,105 @@ a:hover {
     font-size: 13px;
 }
 
+.profile-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin: 0 0 18px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--wash);
+}
+
+.profile-meta dt {
+    font-size: 12px;
+    margin-bottom: 2px;
+}
+
+.profile-meta dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--ink);
+    word-break: break-word;
+}
+
+.password-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-wrap input {
+    width: 100%;
+    padding-right: 42px;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.password-toggle:hover {
+    color: var(--ink);
+    background: var(--wash);
+}
+
+.password-toggle svg {
+    width: 18px;
+    height: 18px;
+}
+
+.password-toggle [hidden] {
+    display: none;
+}
+
+.password-rules {
+    margin: 4px 0 0;
+    padding: 10px 12px;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--wash);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--ink-2);
+}
+
+.password-rules li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.password-rules [data-rule-state] {
+    display: inline-block;
+    min-width: 34px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.password-rules li.is-met {
+    color: var(--ok);
+}
+
+.password-rules li.is-met [data-rule-state] {
+    color: var(--ok);
+}
+
 .content {
     width: 100%;
     max-width: 1200px;
@@ -288,7 +387,7 @@ a:hover {
 
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 16px;
 }
 

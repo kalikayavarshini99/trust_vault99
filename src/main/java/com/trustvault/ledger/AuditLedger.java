@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.springframework.dao.DuplicateKeyException;
@@ -29,24 +30,28 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class AuditLedger {
 
-    public static final int MAX_RETRIES = 3;
+    public static final int MAX_RETRIES = 6;
 
     private final MongoTemplate mongoTemplate;
     private final LedgerMac ledgerMac;
     private final LedgerVerifier ledgerVerifier;
+    private final LedgerCheckpointStore checkpointStore;
     private final Clock clock;
     private final TransactionTemplate requiresNewTx;
     private final ReentrantLock appendLock = new ReentrantLock(true);
+    private final ThreadLocal<LedgerEvent> pendingTxEvent = new ThreadLocal<>();
 
     public AuditLedger(
             MongoTemplate mongoTemplate,
             LedgerMac ledgerMac,
             LedgerVerifier ledgerVerifier,
+            LedgerCheckpointStore checkpointStore,
             MongoTransactionManager transactionManager,
             Clock clock) {
         this.mongoTemplate = mongoTemplate;
         this.ledgerMac = ledgerMac;
         this.ledgerVerifier = ledgerVerifier;
+        this.checkpointStore = checkpointStore;
         this.clock = clock;
         this.requiresNewTx = new TransactionTemplate(transactionManager);
         this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -70,7 +75,8 @@ public class AuditLedger {
                     0L, now, "system", "system@trustvault.local",
                     LedgerAction.USER_REGISTERED, null, null, null,
                     "genesis", LedgerOutcome.ALLOWED, "127.0.0.1", LedgerMac.GENESIS_PREV_MAC, mac);
-            mongoTemplate.insert(genesis);
+            LedgerEvent inserted = mongoTemplate.insert(genesis);
+            checkpointStore.seedIfAbsent(inserted);
         } finally {
             appendLock.unlock();
         }
@@ -79,7 +85,22 @@ public class AuditLedger {
     public <T> T runInTransaction(TransactionTemplate txTemplate, Supplier<T> action) {
         appendLock.lock();
         try {
-            return withRetry(() -> txTemplate.execute(status -> action.get()));
+            LedgerEvent[] committedHolder = new LedgerEvent[1];
+            T result = withRetry(() -> {
+                committedHolder[0] = null;
+                pendingTxEvent.remove();
+                try {
+                    T txResult = txTemplate.execute(status -> action.get());
+                    committedHolder[0] = pendingTxEvent.get();
+                    return txResult;
+                } finally {
+                    pendingTxEvent.remove();
+                }
+            });
+            if (committedHolder[0] != null) {
+                checkpointStore.recordCommitted(committedHolder[0]);
+            }
+            return result;
         } finally {
             appendLock.unlock();
         }
@@ -88,20 +109,26 @@ public class AuditLedger {
     public LedgerEvent append(LedgerEntry entry) {
         appendLock.lock();
         try {
-            return withRetry(() -> insertNextEvent(entry));
+            LedgerEvent saved = withRetry(() -> insertNextEvent(entry));
+            checkpointStore.recordCommitted(saved);
+            return saved;
         } finally {
             appendLock.unlock();
         }
     }
 
     public LedgerEvent appendInsideTransaction(LedgerEntry entry) {
-        return insertNextEvent(entry);
+        LedgerEvent saved = insertNextEvent(entry);
+        pendingTxEvent.set(saved);
+        return saved;
     }
 
     public LedgerEvent appendIsolated(LedgerEntry entry) {
         appendLock.lock();
         try {
-            return withRetry(() -> requiresNewTx.execute(status -> insertNextEvent(entry)));
+            LedgerEvent saved = withRetry(() -> requiresNewTx.execute(status -> insertNextEvent(entry)));
+            checkpointStore.recordCommitted(saved);
+            return saved;
         } finally {
             appendLock.unlock();
         }
@@ -210,6 +237,14 @@ public class AuditLedger {
                 return work.get();
             } catch (DuplicateKeyException | TransientDataAccessException | MongoException ex) {
                 lastError = ex;
+                if (attempt < MAX_RETRIES) {
+                    try {
+                        Thread.sleep(ThreadLocalRandom.current().nextInt(5, 21));
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw ex;
+                    }
+                }
             }
         }
         throw lastError;

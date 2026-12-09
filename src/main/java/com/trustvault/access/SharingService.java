@@ -234,4 +234,8 @@ public class SharingService {
     public long countActiveGrantsGivenBy(VaultPrincipal actor) {
         return grantRepository.countByGrantedByAndStatus(actor.publicId(), GrantStatus.ACTIVE);
     }
+
+    public long countAllActiveGrants() {
+        return grantRepository.countByStatus(GrantStatus.ACTIVE);
+    }
 }

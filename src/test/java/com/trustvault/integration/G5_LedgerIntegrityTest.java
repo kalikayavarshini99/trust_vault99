@@ -16,21 +16,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trustvault.access.GrantRepository;
 import com.trustvault.common.util.PublicIdGenerator;
+import com.trustvault.config.VaultProperties;
 import com.trustvault.identity.User;
 import com.trustvault.identity.UserRepository;
 import com.trustvault.identity.UserRole;
 import com.trustvault.identity.VaultPrincipal;
 import com.trustvault.ledger.AuditLedger;
 import com.trustvault.ledger.LedgerAction;
+import com.trustvault.ledger.LedgerCheckpoint;
+import com.trustvault.ledger.LedgerCheckpointStore;
 import com.trustvault.ledger.LedgerEntry;
 import com.trustvault.ledger.LedgerEvent;
 import com.trustvault.ledger.LedgerMac;
 import com.trustvault.ledger.LedgerOutcome;
 import com.trustvault.ledger.LedgerVerificationResult;
+import com.trustvault.ledger.LedgerVerifier;
 import com.trustvault.vault.DocumentRepository;
 import jakarta.servlet.http.Cookie;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,6 +50,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -88,6 +95,12 @@ class G5_LedgerIntegrityTest {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
+    private LedgerMac ledgerMac;
+
+    @Autowired
+    private Clock clock;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     private VaultPrincipal root;
@@ -98,6 +111,7 @@ class G5_LedgerIntegrityTest {
         documentRepository.deleteAll();
         grantRepository.deleteAll();
         mongoTemplate.remove(new Query(), LedgerEvent.class);
+        mongoTemplate.remove(new Query(), LedgerCheckpoint.class);
         auditLedger.initGenesisIfAbsent();
 
         User admin = userRepository.findByEmail("root@trustvault.test").orElseThrow();
@@ -281,6 +295,60 @@ class G5_LedgerIntegrityTest {
         assertThat(result.valid()).isFalse();
         assertThat(result.firstBrokenSeq()).isEqualTo(2L);
         assertThat(result.summary()).contains("Chain broken at #2");
+    }
+
+    @Test
+    void T16b_tailTruncationAfterCheckpointIsDetectedFailClosed() {
+        for (int i = 1; i <= 4; i++) {
+            auditLedger.append(new LedgerEntry("usr_a", "a@example.com", LedgerAction.VIEW,
+                    "doc_1", "one.txt", null, "view-" + i, LedgerOutcome.ALLOWED, "127.0.0.1"));
+        }
+        LedgerVerificationResult clean = auditLedger.verify();
+        assertThat(clean.valid()).isTrue();
+        assertThat(clean.latestSeq()).isEqualTo(4L);
+
+        // Attacker deletes newest tail events (#3, #4) leaving valid HMAC prefix 0..2
+        mongoTemplate.remove(Query.query(Criteria.where("seq").gte(3L)), LedgerEvent.class);
+
+        LedgerVerificationResult afterTruncate = auditLedger.verify();
+        assertThat(afterTruncate.valid()).isFalse();
+        assertThat(afterTruncate.firstBrokenSeq()).isEqualTo(3L);
+        assertThat(afterTruncate.summary()).contains("Tail truncation detected after #2 (checkpoint expects #4)");
+    }
+
+    @Test
+    void T16c_externalCheckpointFileAndTamperedCheckpointFailClosed(@TempDir Path tempDir) {
+        Path cpFile = tempDir.resolve("ledger-checkpoint.dat");
+        VaultProperties props = new VaultProperties();
+        props.getLedgerCheckpoint().setFilePath(cpFile.toString());
+
+        LedgerCheckpointStore extStore = new LedgerCheckpointStore(mongoTemplate, ledgerMac, props, clock);
+        LedgerVerifier extVerifier = new LedgerVerifier(ledgerMac, extStore, clock);
+
+        LedgerEvent e1 = auditLedger.append(new LedgerEntry("usr_a", "a@example.com", LedgerAction.UPLOAD,
+                "doc_ext", "ext.txt", null, "upload", LedgerOutcome.ALLOWED, "127.0.0.1"));
+        LedgerEvent e2 = auditLedger.append(new LedgerEntry("usr_a", "a@example.com", LedgerAction.VIEW,
+                "doc_ext", "ext.txt", null, "view", LedgerOutcome.ALLOWED, "127.0.0.1"));
+        extStore.recordCommitted(e1);
+        extStore.recordCommitted(e2);
+
+        assertThat(extVerifier.verify(mongoTemplate).valid()).isTrue();
+
+        // Attacker deletes both primary checkpoint in Mongo AND tail event #2
+        mongoTemplate.remove(new Query(), LedgerCheckpoint.class);
+        mongoTemplate.remove(Query.query(Criteria.where("seq").gte(2L)), LedgerEvent.class);
+
+        LedgerVerificationResult truncated = extVerifier.verify(mongoTemplate);
+        assertThat(truncated.valid()).isFalse();
+        assertThat(truncated.firstBrokenSeq()).isEqualTo(2L);
+        assertThat(truncated.summary()).contains("Tail truncation detected after #1 (checkpoint expects #2)");
+
+        // Tampered primary checkpoint HMAC fails closed
+        mongoTemplate.insert(new LedgerCheckpoint(
+                LedgerCheckpoint.PRIMARY_ID, 1L, "tampered_mac", Instant.now(), "bad_sig"));
+        LedgerVerificationResult tampered = auditLedger.verify();
+        assertThat(tampered.valid()).isFalse();
+        assertThat(tampered.summary()).contains("Checkpoint HMAC invalid");
     }
 
     @Test

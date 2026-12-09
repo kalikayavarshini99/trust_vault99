@@ -56,6 +56,10 @@
                               th:text="${unreadNotifications} + ' new'">1 new</span>
                     </a>
                 </li>
+                <li>
+                    <a class="nav-link" th:classappend="${activeNav == 'settings'} ? ' is-active' : ''"
+                       th:href="@{/settings}">Settings</a>
+                </li>
                 <li th:if="${isAdmin}">
                     <a class="nav-link" th:classappend="${activeNav == 'ledger'} ? ' is-active' : ''"
                        th:href="@{/admin/ledger}">Ledger</a>

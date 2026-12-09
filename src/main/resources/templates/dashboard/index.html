@@ -47,6 +47,10 @@
                 <div class="kpi-label">Documents you own</div>
             </article>
             <article class="card">
+                <div class="kpi-value" th:text="${@fmt.bytes(dashboard.ownedStorageBytes)}">0 B</div>
+                <div class="kpi-label">Storage used</div>
+            </article>
+            <article class="card">
                 <div class="kpi-value" th:text="${dashboard.sharedWithMe}">0</div>
                 <div class="kpi-label">Shared with you</div>
             </article>

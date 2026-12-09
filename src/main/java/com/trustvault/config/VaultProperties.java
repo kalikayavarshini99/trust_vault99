@@ -25,6 +25,7 @@ public class VaultProperties {
     private SessionProperties session = new SessionProperties();
     private UploadProperties upload = new UploadProperties();
     private CorsProperties cors = new CorsProperties();
+    private LedgerCheckpointProperties ledgerCheckpoint = new LedgerCheckpointProperties();
 
     public String getLedgerKey() {
         return ledgerKey;
@@ -64,6 +65,14 @@ public class VaultProperties {
 
     public void setCors(CorsProperties cors) {
         this.cors = cors;
+    }
+
+    public LedgerCheckpointProperties getLedgerCheckpoint() {
+        return ledgerCheckpoint;
+    }
+
+    public void setLedgerCheckpoint(LedgerCheckpointProperties ledgerCheckpoint) {
+        this.ledgerCheckpoint = ledgerCheckpoint;
     }
 
     public byte[] decodedLedgerKey() {
@@ -148,6 +157,27 @@ public class VaultProperties {
 
         public void setAllowedOriginPatterns(List<String> allowedOriginPatterns) {
             this.allowedOriginPatterns = allowedOriginPatterns == null ? List.of() : allowedOriginPatterns;
+        }
+    }
+
+    public static class LedgerCheckpointProperties {
+        private String mongoUri = "";
+        private String filePath = "";
+
+        public String getMongoUri() {
+            return mongoUri;
+        }
+
+        public void setMongoUri(String mongoUri) {
+            this.mongoUri = mongoUri == null ? "" : mongoUri.trim();
+        }
+
+        public String getFilePath() {
+            return filePath;
+        }
+
+        public void setFilePath(String filePath) {
+            this.filePath = filePath == null ? "" : filePath.trim();
         }
     }
 

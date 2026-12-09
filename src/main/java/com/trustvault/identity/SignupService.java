@@ -78,7 +78,7 @@ public class SignupService {
         }
     }
 
-    private static String sanitizeDisplayName(String raw) {
+    public static String sanitizeDisplayName(String raw) {
         if (raw == null) {
             return "";
         }

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Account settings')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="form-stack">
+        <div class="flash" th:if="${settingsSuccess}" th:text="${settingsSuccess}"></div>
+        <div class="flash flash-error" th:if="${settingsError}" th:text="${settingsError}"></div>
+
+        <div class="two-col">
+            <article class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Profile &amp; identity</h2>
+                    <span class="badge"
+                          th:classappend="${profile.role == 'ADMIN'} ? ' badge-owner' : ' badge-action'"
+                          th:text="${profile.role}">USER</span>
+                </div>
+
+                <dl class="profile-meta">
+                    <div>
+                        <dt class="muted">Account ID</dt>
+                        <dd class="mono" th:text="${profile.publicId}">usr_...</dd>
+                    </div>
+                    <div>
+                        <dt class="muted">Email address</dt>
+                        <dd th:text="${profile.email}">user@example.com</dd>
+                    </div>
+                    <div>
+                        <dt class="muted">Created</dt>
+                        <dd class="tabular" th:text="${@fmt.utc(profile.createdAt)}">UTC</dd>
+                    </div>
+                </dl>
+
+                <form th:action="@{/settings/profile}" method="post" class="form-stack">
+                    <div class="field">
+                        <label for="displayName">Display name</label>
+                        <input id="displayName" name="displayName" type="text" maxlength="80"
+                               th:value="${profile.displayName}" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save display name</button>
+                </form>
+            </article>
+
+            <article class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Change password</h2>
+                </div>
+
+                <form th:action="@{/settings/password}" method="post" class="form-stack">
+                    <div class="field">
+                        <label for="currentPassword">Current password</label>
+                        <div class="password-wrap">
+                            <input id="currentPassword" name="currentPassword" type="password"
+                                   autocomplete="current-password" required>
+                            <button type="button"
+                                    class="password-toggle"
+                                    data-password-toggle="currentPassword"
+                                    aria-label="Show password"
+                                    aria-pressed="false">
+                                <svg data-eye-open viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                                <svg data-eye-closed hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label for="newPassword">New password</label>
+                        <div class="password-wrap">
+                            <input id="newPassword"
+                                   name="newPassword"
+                                   type="password"
+                                   autocomplete="new-password"
+                                   minlength="10"
+                                   maxlength="128"
+                                   pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{10,128}"
+                                   title="10–128 characters with uppercase, lowercase, number, and symbol (no spaces)"
+                                   data-password-rules="settings-rules"
+                                   required>
+                            <button type="button"
+                                    class="password-toggle"
+                                    data-password-toggle="newPassword"
+                                    aria-label="Show password"
+                                    aria-pressed="false">
+                                <svg data-eye-open viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                                <svg data-eye-closed hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <ul id="settings-rules" class="password-rules" aria-live="polite">
+                            <li data-rule="length"><span data-rule-state>Need</span> 10–128 characters, no spaces</li>
+                            <li data-rule="upper"><span data-rule-state>Need</span> Uppercase letter (A–Z)</li>
+                            <li data-rule="lower"><span data-rule-state>Need</span> Lowercase letter (a–z)</li>
+                            <li data-rule="digit"><span data-rule-state>Need</span> Number (0–9)</li>
+                            <li data-rule="symbol"><span data-rule-state>Need</span> Special character (!@#$...)</li>
+                        </ul>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Update password</button>
+                </form>
+            </article>
+        </div>
+    </section>
+</div>
+</body>
+</html>

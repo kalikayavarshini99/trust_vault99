@@ -2,6 +2,7 @@ package com.trustvault.vault;
 
 import com.trustvault.access.SharingService;
 import com.trustvault.common.dto.LedgerEventSummary;
+import com.trustvault.identity.AccountSettingsService;
 import com.trustvault.identity.VaultPrincipal;
 import com.trustvault.ledger.AuditLedger;
 import com.trustvault.ledger.LedgerVerificationResult;
@@ -21,16 +22,19 @@ public class DashboardService {
 
     private final DocumentService documentService;
     private final SharingService sharingService;
+    private final AccountSettingsService accountSettingsService;
     private final AuditLedger auditLedger;
     private final Clock clock;
 
     public DashboardService(
             DocumentService documentService,
             SharingService sharingService,
+            AccountSettingsService accountSettingsService,
             AuditLedger auditLedger,
             Clock clock) {
         this.documentService = documentService;
         this.sharingService = sharingService;
+        this.accountSettingsService = accountSettingsService;
         this.auditLedger = auditLedger;
         this.clock = clock;
     }
@@ -38,6 +42,7 @@ public class DashboardService {
     public DashboardView buildOverview(VaultPrincipal actor) {
         DocumentService.OwnedSnapshot ownedSnapshot = documentService.getOwnedSnapshot(actor);
         int ownedCount = ownedSnapshot.activeCount();
+        long ownedStorageBytes = ownedSnapshot.activeStorageBytes();
         int sharedWithMeCount = sharingService.listSharedWithMe(actor).size();
         long activeGrantsGiven = sharingService.countActiveGrantsGivenBy(actor);
 
@@ -56,6 +61,7 @@ public class DashboardService {
 
         return new DashboardView(
                 ownedCount,
+                ownedStorageBytes,
                 sharedWithMeCount,
                 activeGrantsGiven,
                 recentEventsCount,
@@ -63,13 +69,28 @@ public class DashboardService {
                 ledgerStatus);
     }
 
+    public AdminMetrics buildAdminMetrics() {
+        return new AdminMetrics(
+                accountSettingsService.countUsers(),
+                documentService.countActiveDocuments(),
+                sharingService.countAllActiveGrants());
+    }
+
     public record DashboardView(
             int ownedDocuments,
+            long ownedStorageBytes,
             int sharedWithMe,
             long activeGrantsGiven,
             long eventsLast7Days,
             List<LedgerEventSummary> recentActivity,
             LedgerVerificationResult adminLedgerStatus
+    ) {
+    }
+
+    public record AdminMetrics(
+            long registeredUsers,
+            long activeDocuments,
+            long activeGrants
     ) {
     }
 }

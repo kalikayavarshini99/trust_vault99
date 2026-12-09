@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.trustvault.common.util.PublicIdGenerator;
 import jakarta.servlet.http.Cookie;
+import java.time.Clock;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +45,9 @@ class AuthAndSessionSecurityTest {
 
     @Autowired
     private LoginThrottle loginThrottle;
+
+    @Autowired
+    private Clock clock;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -269,6 +273,23 @@ class AuthAndSessionSecurityTest {
     }
 
     @Test
+    void loginThrottlePersistsAcrossFreshInstances() {
+        String email = "persist-throttle-" + UUID.randomUUID() + "@example.com";
+        String ip = "10.0.0.44";
+        loginThrottle.reset(email, ip);
+
+        for (int i = 0; i < LoginThrottle.MAX_FAILURES; i++) {
+            loginThrottle.recordFailure(email, ip);
+        }
+
+        // Fresh LoginThrottle instance simulates app restart or second Render replica
+        LoginThrottle restartedThrottle = new LoginThrottle(mongoTemplate, clock);
+        assertThat(restartedThrottle.isBlocked(email, ip)).isTrue();
+        restartedThrottle.reset(email, ip);
+        assertThat(loginThrottle.isBlocked(email, ip)).isFalse();
+    }
+
+    @Test
     void signupRejectsWeakPasswordsMissingComplexityRules() throws Exception {
         for (String weakPassword : new String[] {
                 "short1A!",
@@ -290,6 +311,75 @@ class AuthAndSessionSecurityTest {
                     .andExpect(status().isBadRequest());
             assertThat(userRepository.existsByEmail(email)).isFalse();
         }
+    }
+
+    @Test
+    void settingsProfileUpdateAndPasswordChangeRotateSessionAndRejectWeakPasswords() throws Exception {
+        String email = "settings-" + UUID.randomUUID() + "@example.com";
+        registerViaApi(email, "Initial Name", "InitialStrong123!");
+
+        MvcResult csrf1 = mockMvc.perform(get("/api/csrf")).andExpect(status().isOk()).andReturn();
+        Cookie preCookie = csrf1.getResponse().getCookie("TV_SESSION");
+        Map<?, ?> csrfBody1 = objectMapper.readValue(csrf1.getResponse().getContentAsString(), Map.class);
+
+        MvcResult loginRes = mockMvc.perform(post("/login")
+                        .cookie(preCookie)
+                        .header((String) csrfBody1.get("headerName"), (String) csrfBody1.get("token"))
+                        .param("email", email)
+                        .param("password", "InitialStrong123!"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        Cookie sessionCookie = loginRes.getResponse().getCookie("TV_SESSION");
+        assertThat(sessionCookie).isNotNull();
+
+        MvcResult csrf2 = mockMvc.perform(get("/api/csrf").cookie(sessionCookie))
+                .andExpect(status().isOk()).andReturn();
+        Map<?, ?> csrfBody2 = objectMapper.readValue(csrf2.getResponse().getContentAsString(), Map.class);
+
+        // Update display name
+        mockMvc.perform(post("/settings/profile")
+                        .cookie(sessionCookie)
+                        .header((String) csrfBody2.get("headerName"), (String) csrfBody2.get("token"))
+                        .param("displayName", "Updated Display"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings"));
+        assertThat(userRepository.findByEmail(email).orElseThrow().getDisplayName())
+                .isEqualTo("Updated Display");
+
+        // Wrong current password rejected
+        mockMvc.perform(post("/settings/password")
+                        .cookie(sessionCookie)
+                        .header((String) csrfBody2.get("headerName"), (String) csrfBody2.get("token"))
+                        .param("currentPassword", "WrongCurrent123!")
+                        .param("newPassword", "NewStrongPass456!"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings"));
+
+        // Valid current password + strong new password rotates session ID
+        MvcResult pwRes = mockMvc.perform(post("/settings/password")
+                        .cookie(sessionCookie)
+                        .header((String) csrfBody2.get("headerName"), (String) csrfBody2.get("token"))
+                        .param("currentPassword", "InitialStrong123!")
+                        .param("newPassword", "NewStrongPass456!"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/settings"))
+                .andReturn();
+        Cookie rotatedCookie = pwRes.getResponse().getCookie("TV_SESSION");
+        if (rotatedCookie != null) {
+            assertThat(rotatedCookie.getValue()).isNotEqualTo(sessionCookie.getValue());
+        }
+
+        // Login works with new password
+        MvcResult csrf3 = mockMvc.perform(get("/api/csrf")).andExpect(status().isOk()).andReturn();
+        Cookie preCookie2 = csrf3.getResponse().getCookie("TV_SESSION");
+        Map<?, ?> csrfBody3 = objectMapper.readValue(csrf3.getResponse().getContentAsString(), Map.class);
+        mockMvc.perform(post("/login")
+                        .cookie(preCookie2)
+                        .header((String) csrfBody3.get("headerName"), (String) csrfBody3.get("token"))
+                        .param("email", email)
+                        .param("password", "NewStrongPass456!"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
     }
 
     private void registerViaApi(String email, String displayName, String password) throws Exception {

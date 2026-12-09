@@ -56,24 +56,25 @@ trustvault/
 ├── THREATS.md
 ├── deployment/
 │   ├── Dockerfile
+│   ├── entrypoint.sh
 │   └── deployment-notes.md
 └── src/
     ├── main/java/com/trustvault/
     │   ├── TrustVaultApplication.java
     │   ├── config/        (MongoConfig, SecurityConfig, VaultProperties, WebConfig)
-    │   ├── identity/      (User, UserRepository, SignupService, VaultUserDetailsService, LoginThrottle, LoginAuditHandlers)
+    │   ├── identity/      (User, UserRepository, SignupService, AccountSettingsService, VaultPrincipal, VaultUserDetailsService, LoginThrottle, LoginAuditHandlers)
     │   ├── vault/         (VaultDocument, DocumentRepository, DocumentService, DashboardService, FileStore, UploadInspector, PreviewRenderer)
-    │   ├── access/        (AccessGrant, GrantRepository, SharingService, Gatekeeper, Capability, Decision, GrantLevel, GrantStatus)
-    │   ├── ledger/        (LedgerEvent, LedgerAction, LedgerOutcome, LedgerEntry, AuditLedger, LedgerMac, LedgerVerifier, LedgerVerificationResult)
-    │   ├── migration/     (Migration, MigrationRecord, MigrationRunner, V001_Indexes, V002_SeedAdmin, V003_LedgerGenesis)
+    │   ├── access/        (AccessGrant, GrantRepository, SharingService, NotificationService, Gatekeeper, Capability, Decision, GrantLevel, GrantStatus)
+    │   ├── ledger/        (LedgerEvent, LedgerAction, LedgerOutcome, LedgerEntry, AuditLedger, LedgerMac, LedgerCheckpoint, LedgerCheckpointStore, LedgerIndexes, LedgerVerifier, LedgerVerificationResult)
+    │   ├── migration/     (Migration, MigrationRecord, MigrationRunner, V001_Indexes .. V006_LoginThrottleIndexes)
     │   ├── web/
-    │   │   ├── ui/        (AuthController, DocumentUiController, ActivityAndLedgerUiController, UiFormatHelper, UiModelAdvice)
+    │   │   ├── ui/        (AuthController, DocumentUiController, ActivityAndLedgerUiController, NotificationUiController, AccountSettingsController, UiFormatHelper, UiModelAdvice)
     │   │   ├── api/       (HealthController, CsrfApiController, DocumentApiController, LedgerApiController)
     │   │   └── error/     (GlobalExceptionHandler)
     │   └── common/        (dto/, exception/, util/)
     ├── main/resources/
     │   ├── application*.yml
-    │   ├── templates/     (landing, fragments, auth, dashboard, documents, activity, admin, error)
+    │   ├── templates/     (landing, fragments, auth, dashboard, documents, activity, notifications, settings, admin, error)
     │   └── static/        (css/vault.css, landing.css, auth.css, js/app.js)
     └── test/java/com/trustvault/
         ├── architecture/  (ArchitectureTest)
@@ -103,6 +104,12 @@ Every `404` and `403` denial records one `ACCESS_DENIED` event in `ledger_events
 
 ---
 
+### In-Flight Streaming Behavior During Revocation
+- `Gatekeeper.require(actor, docPublicId, Capability)` evaluates fresh MongoDB state at the start of every HTTP request (`VIEW` and `DOWNLOAD` never use cached grants, `Range` requests, or `Cache-Control` caching).
+- If a grantee initiates a `DOWNLOAD` stream milliseconds *before* `SharingService.revoke(...)` commits, that single already-authorized `StreamingResponseBody` transfer completes; every subsequent HTTP request from that user or session is denied immediately (`404` for revoked/unrelated grantees).
+
+---
+
 ## Audit Ledger & Verification
 
 Each `LedgerEvent` computes:
@@ -110,8 +117,9 @@ Each `LedgerEvent` computes:
 mac = HMAC-SHA256(TV_LEDGER_KEY, canonical(seq | atMillis | actorId | actorEmail | action | documentId | documentName | subjectUserId | detail | outcome | ip | prevMac))
 ```
 - Genesis event `seq = 0` is inserted once by `V003_LedgerGenesis` with `prevMac = "0".repeat(64)`.
-- `AuditLedger` uses `MongoTemplate.insert` only, enforces sequential monotonicity with a fair lock and up to 3 retries on duplicate key / write conflict, and never exposes update/delete/save methods.
-- Admins verify the complete chain via `GET /api/admin/ledger/verify` or `POST /admin/ledger/verify`.
+- `AuditLedger` uses `MongoTemplate.insert` only, enforces sequential monotonicity with a fair lock and up to 6 retries with jittered backoff on duplicate key / write conflict, and never exposes update/delete/save methods.
+- `LedgerCheckpointStore` anchors an HMAC-signed monotonic checkpoint (`ledger_checkpoints` plus optional external `TV_CHECKPOINT_MONGODB_URI` / `TV_CHECKPOINT_FILE`) strictly after transaction commit so `LedgerVerifier` fails closed on tail truncation.
+- Admins verify the complete chain and checkpoint via `GET /api/admin/ledger/verify` or `POST /admin/ledger/verify`.
 
 ---
 
@@ -219,14 +227,14 @@ curl -s -b cookies.txt "$BASE/api/admin/ledger/verify"
 1. Provision a MongoDB Atlas cluster with separate `trustvault_dev` and `trustvault_prod` databases and dedicated database users.
    - *(Hardening recommendation)* Restrict the production Atlas DB user on `ledger_events` to `find` + `insert` only (plus `createIndex` during migrations) and read/write on the remaining collections.
 2. Create a **Render Docker Web Service** pointing to `deployment/Dockerfile` (build context `.`), health check path `/healthz`.
-3. Configure production environment variables in Render (`SPRING_PROFILES_ACTIVE=prod`, `MONGODB_URI`, `TV_LEDGER_KEY`, `TV_ADMIN_EMAIL`, `TV_ADMIN_PASSWORD`).
+3. Configure production environment variables in Render (`SPRING_PROFILES_ACTIVE=prod`, `MONGODB_URI`, `TV_LEDGER_KEY`, `TV_ADMIN_EMAIL`, `TV_ADMIN_PASSWORD`, plus optional `TV_CORS_ALLOWED_ORIGINS`, `TV_CHECKPOINT_MONGODB_URI`, `TV_CHECKPOINT_FILE`).
    - Production fails fast if any required secret is missing or weak, and sets `Secure` + `__Host-tv_session` cookies alongside `server.forward-headers-strategy=framework`.
 4. *(Note for Render free tier)* Free Render services sleep after inactivity; the first HTTP request after idle may take ~45–60 seconds while the container wakes.
 
 ---
 
 ## Known Limitations
-- `LoginThrottle` uses an in-memory bounded sliding window (`10,000` keys), so rate-limit counters reset on container restart and are per-instance.
+- `LoginThrottle` persists failed attempts in MongoDB `login_throttle` (5 failures / 15 minutes per normalized email + IP); distributed attacks rotating across many distinct IPs or target emails remain an inherent rate-limit trade-off.
 - Authenticated sharing by email (`SharingService`) reports when an email has no registered TrustVault account (accepted risk `T22` for collaboration usability).
-- Truncating the *newest* tail events directly in MongoDB without modifying earlier events leaves a valid prefix unless anchored externally (documented under `T16`).
+- Tail-truncation detection anchors monotonic `HMAC-SHA256` checkpoints in `ledger_checkpoints` and optional `TV_CHECKPOINT_MONGODB_URI` / `TV_CHECKPOINT_FILE`; for isolation against an attacker holding primary MongoDB cluster admin credentials, set `TV_CHECKPOINT_MONGODB_URI` to an independent secondary cluster/account (or `TV_CHECKPOINT_FILE` on persistent volume storage).
 - Image previews require Java `ImageIO` format support (`PNG`/`JPEG`) and files `<= 6000 px` per side; unsupported or oversized dimensions display `"Preview unavailable"`.

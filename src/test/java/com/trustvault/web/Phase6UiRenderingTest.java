@@ -19,6 +19,7 @@ import com.trustvault.identity.UserRepository;
 import com.trustvault.identity.UserRole;
 import com.trustvault.identity.VaultPrincipal;
 import com.trustvault.ledger.AuditLedger;
+import com.trustvault.ledger.LedgerCheckpoint;
 import com.trustvault.ledger.LedgerEvent;
 import com.trustvault.vault.DocumentRepository;
 import java.io.IOException;
@@ -85,6 +86,7 @@ class Phase6UiRenderingTest {
         documentRepository.deleteAll();
         grantRepository.deleteAll();
         mongoTemplate.remove(new Query(), LedgerEvent.class);
+        mongoTemplate.remove(new Query(), LedgerCheckpoint.class);
         auditLedger.initGenesisIfAbsent();
 
         alice = createUser("alice-ui-" + UUID.randomUUID() + "@example.com", "Alice Owner");
@@ -150,9 +152,14 @@ class Phase6UiRenderingTest {
         mockMvc.perform(get("/").with(user(alice)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Documents you own")))
+                .andExpect(content().string(containsString("Storage used")))
                 .andExpect(content().string(containsString("You have 1 new notification")))
                 .andExpect(content().string(containsString("q3-memo.txt")))
                 .andExpect(content().string(not(containsString("Ledger integrity"))));
+        mockMvc.perform(get("/settings").with(user(alice)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(alice.publicId())))
+                .andExpect(content().string(containsString("data-password-rules=\"settings-rules\"")));
         mockMvc.perform(get("/notifications").with(user(alice)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("SENT")))

@@ -21,6 +21,7 @@ import com.trustvault.identity.UserRepository;
 import com.trustvault.identity.UserRole;
 import com.trustvault.identity.VaultPrincipal;
 import com.trustvault.ledger.AuditLedger;
+import com.trustvault.ledger.LedgerCheckpoint;
 import com.trustvault.ledger.LedgerEvent;
 import com.trustvault.vault.DocumentRepository;
 import com.trustvault.vault.DocumentStatus;
@@ -91,6 +92,7 @@ class SecurityHardeningAndHeadersTest {
         documentRepository.deleteAll();
         grantRepository.deleteAll();
         mongoTemplate.remove(new Query(), LedgerEvent.class);
+        mongoTemplate.remove(new Query(), LedgerCheckpoint.class);
         auditLedger.initGenesisIfAbsent();
 
         alice = createUser("alice-hard-" + UUID.randomUUID() + "@example.com", "Alice");
