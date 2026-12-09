@@ -33,7 +33,13 @@
             <div class="field">
                 <label for="password">Password</label>
                 <div class="password-wrap">
-                    <input id="password" name="password" type="password" autocomplete="current-password" required>
+                    <input id="password"
+                           name="password"
+                           type="password"
+                           autocomplete="current-password"
+                           minlength="10"
+                           maxlength="128"
+                           required>
                     <button type="button"
                             class="password-toggle"
                             data-password-toggle="password"
@@ -52,6 +58,7 @@
                         </svg>
                     </button>
                 </div>
+                <span class="field-hint">10–128 characters with uppercase, lowercase, number, and symbol (no spaces).</span>
             </div>
             <button type="submit" class="btn-primary">Sign in</button>
         </form>

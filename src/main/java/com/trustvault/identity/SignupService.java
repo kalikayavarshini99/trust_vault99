@@ -44,8 +44,8 @@ public class SignupService {
         if (cleanName.isBlank()) {
             throw new RegistrationException("Display name is required.");
         }
-        if (request.password() == null || request.password().length() < 10) {
-            throw new RegistrationException("Password must be at least 10 characters.");
+        if (!SignupRequest.isValidPassword(request.password())) {
+            throw new RegistrationException(SignupRequest.PASSWORD_RULE_MESSAGE);
         }
         if (userRepository.existsByEmail(normalizedEmail)) {
             throw new RegistrationException(GENERIC_SIGNUP_ERROR);

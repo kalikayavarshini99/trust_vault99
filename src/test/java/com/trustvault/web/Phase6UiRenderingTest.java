@@ -121,10 +121,12 @@ class Phase6UiRenderingTest {
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
+                .andExpect(content().string(containsString("10–128 characters")))
                 .andExpect(content().string(containsString("/js/app.js")));
         mockMvc.perform(get("/signup"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
+                .andExpect(content().string(containsString("data-password-rules=\"signup-rules\"")))
                 .andExpect(content().string(containsString("/js/app.js")));
 
         // Alice uploads and shares VIEW with Bob
@@ -144,11 +146,17 @@ class Phase6UiRenderingTest {
                                 """.formatted(bob.email())))
                 .andExpect(status().isCreated());
 
-        // Alice pages
+        // Alice pages (sees SENT notification)
         mockMvc.perform(get("/").with(user(alice)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Documents you own")))
+                .andExpect(content().string(containsString("You have 1 new notification")))
+                .andExpect(content().string(containsString("q3-memo.txt")))
                 .andExpect(content().string(not(containsString("Ledger integrity"))));
+        mockMvc.perform(get("/notifications").with(user(alice)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("SENT")))
+                .andExpect(content().string(containsString("q3-memo.txt")));
         mockMvc.perform(get("/documents").with(user(alice)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("1 active")));
@@ -160,7 +168,15 @@ class Phase6UiRenderingTest {
         mockMvc.perform(get("/d/" + docId + "/trail").with(user(alice))).andExpect(status().isOk());
         mockMvc.perform(get("/activity").with(user(alice))).andExpect(status().isOk());
 
-        // Bob (VIEW grantee) pages
+        // Bob (VIEW grantee) pages (sees RECEIVED notification)
+        mockMvc.perform(get("/").with(user(bob)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("You have 1 new notification")))
+                .andExpect(content().string(containsString("q3-memo.txt")));
+        mockMvc.perform(get("/notifications").with(user(bob)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("RECEIVED")))
+                .andExpect(content().string(containsString("q3-memo.txt")));
         mockMvc.perform(get("/shared").with(user(bob)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("q3-memo.txt")));
@@ -170,11 +186,33 @@ class Phase6UiRenderingTest {
                 .andExpect(content().string(not(containsString("Access permissions"))))
                 .andExpect(content().string(not(containsString("Delete document"))));
 
-        // Mallory (stranger) pages
-        mockMvc.perform(get("/").with(user(mallory))).andExpect(status().isOk());
+        // Mallory (stranger) sees zero notification leakage (G1)
+        mockMvc.perform(get("/").with(user(mallory)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("q3-memo.txt"))))
+                .andExpect(content().string(not(containsString("You have 1 new notification"))));
+        mockMvc.perform(get("/notifications").with(user(mallory)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("q3-memo.txt"))));
         mockMvc.perform(get("/documents").with(user(mallory))).andExpect(status().isOk());
         mockMvc.perform(get("/shared").with(user(mallory))).andExpect(status().isOk());
         mockMvc.perform(get("/d/" + docId).with(user(mallory))).andExpect(status().isNotFound());
+
+        // Bob marks notifications read; Alice's unread notification stays intact
+        mockMvc.perform(post("/notifications/read?next=home").with(user(bob)).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+        mockMvc.perform(get("/").with(user(bob)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("You have 1 new notification"))));
+
+        // Immediate revocation hides Bob's notification on next request (G2)
+        mockMvc.perform(post("/d/" + docId + "/grants/" + bob.publicId() + "/revoke")
+                        .with(user(alice)).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        mockMvc.perform(get("/notifications").with(user(bob)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("q3-memo.txt"))));
 
         // Root (admin) pages
         mockMvc.perform(get("/").with(user(root)))

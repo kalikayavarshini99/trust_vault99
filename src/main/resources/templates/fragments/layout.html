@@ -47,6 +47,15 @@
                     <a class="nav-link" th:classappend="${activeNav == 'activity'} ? ' is-active' : ''"
                        th:href="@{/activity}">Activity</a>
                 </li>
+                <li>
+                    <a class="nav-link nav-link-split" th:classappend="${activeNav == 'notifications'} ? ' is-active' : ''"
+                       th:href="@{/notifications}">
+                        <span>Notifications</span>
+                        <span class="badge badge-action"
+                              th:if="${unreadNotifications != null and unreadNotifications > 0}"
+                              th:text="${unreadNotifications} + ' new'">1 new</span>
+                    </a>
+                </li>
                 <li th:if="${isAdmin}">
                     <a class="nav-link" th:classappend="${activeNav == 'ledger'} ? ' is-active' : ''"
                        th:href="@{/admin/ledger}">Ledger</a>
@@ -62,6 +71,13 @@
                 <h1 class="page-title" th:text="${pageTitle}">Overview</h1>
             </div>
             <div class="topbar-right">
+                <a class="notif-pill"
+                   th:href="@{/notifications}"
+                   th:classappend="${unreadNotifications != null and unreadNotifications > 0} ? ' has-unread' : ''">
+                    <span th:text="${unreadNotifications != null and unreadNotifications > 0}
+                        ? 'You have ' + ${unreadNotifications} + ' new notification' + (${unreadNotifications} == 1 ? '' : 's')
+                        : 'Notifications'">Notifications</span>
+                </a>
                 <div class="user-chip" th:if="${currentUserName}">
                     <span th:text="${currentUserName}">User</span>
                     <span class="badge"

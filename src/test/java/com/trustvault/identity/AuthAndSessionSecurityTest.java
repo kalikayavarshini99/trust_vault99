@@ -268,6 +268,30 @@ class AuthAndSessionSecurityTest {
         assertThat(admin.getPasswordHash()).startsWith("{bcrypt}$2a$12$");
     }
 
+    @Test
+    void signupRejectsWeakPasswordsMissingComplexityRules() throws Exception {
+        for (String weakPassword : new String[] {
+                "short1A!",
+                "alllowercase123!",
+                "ALLUPPERCASE123!",
+                "NoDigitsHereAtAll!",
+                "NoSpecialChars1234",
+                "Has Space 123456!"
+        }) {
+            String email = "weak-" + UUID.randomUUID() + "@example.com";
+            String payload = objectMapper.writeValueAsString(Map.of(
+                    "email", email,
+                    "displayName", "Weak Pass",
+                    "password", weakPassword));
+            mockMvc.perform(post("/signup")
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andExpect(status().isBadRequest());
+            assertThat(userRepository.existsByEmail(email)).isFalse();
+        }
+    }
+
     private void registerViaApi(String email, String displayName, String password) throws Exception {
         String payload = objectMapper.writeValueAsString(Map.of(
                 "email", email,

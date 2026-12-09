@@ -36,9 +36,18 @@
                 <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
             </div>
             <div class="field">
-                <label for="password">Password (minimum 10 characters)</label>
+                <label for="password">Password</label>
                 <div class="password-wrap">
-                    <input id="password" th:field="*{password}" type="password" autocomplete="new-password" minlength="10" required>
+                    <input id="password"
+                           th:field="*{password}"
+                           type="password"
+                           autocomplete="new-password"
+                           minlength="10"
+                           maxlength="128"
+                           pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{10,128}"
+                           title="10–128 characters with uppercase, lowercase, number, and symbol (no spaces)"
+                           data-password-rules="signup-rules"
+                           required>
                     <button type="button"
                             class="password-toggle"
                             data-password-toggle="password"
@@ -57,6 +66,13 @@
                         </svg>
                     </button>
                 </div>
+                <ul id="signup-rules" class="password-rules" aria-live="polite">
+                    <li data-rule="length"><span data-rule-state>Need</span> 10–128 characters, no spaces</li>
+                    <li data-rule="upper"><span data-rule-state>Need</span> Uppercase letter (A–Z)</li>
+                    <li data-rule="lower"><span data-rule-state>Need</span> Lowercase letter (a–z)</li>
+                    <li data-rule="digit"><span data-rule-state>Need</span> Number (0–9)</li>
+                    <li data-rule="symbol"><span data-rule-state>Need</span> Special character (!@#$...)</li>
+                </ul>
                 <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
             </div>
             <button type="submit" class="btn-primary">Create an account</button>

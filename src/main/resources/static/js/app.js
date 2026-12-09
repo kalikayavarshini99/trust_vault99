@@ -25,6 +25,40 @@
             });
         });
 
+        // Live password rule checklist on registration page
+        var ruleInputs = document.querySelectorAll("[data-password-rules]");
+        ruleInputs.forEach(function (input) {
+            var listId = input.getAttribute("data-password-rules");
+            var list = listId ? document.getElementById(listId) : null;
+            if (!list) {
+                return;
+            }
+            var updateRules = function () {
+                var val = input.value || "";
+                var checks = {
+                    length: val.length >= 10 && val.length <= 128 && !/\s/.test(val),
+                    upper: /[A-Z]/.test(val),
+                    lower: /[a-z]/.test(val),
+                    digit: /\d/.test(val),
+                    symbol: /[^A-Za-z0-9\s]/.test(val)
+                };
+                Object.keys(checks).forEach(function (ruleName) {
+                    var item = list.querySelector('[data-rule="' + ruleName + '"]');
+                    if (!item) {
+                        return;
+                    }
+                    var ok = checks[ruleName];
+                    item.classList.toggle("is-met", ok);
+                    var badge = item.querySelector("[data-rule-state]");
+                    if (badge) {
+                        badge.textContent = ok ? "OK" : "Need";
+                    }
+                });
+            };
+            input.addEventListener("input", updateRules);
+            updateRules();
+        });
+
         var sidebar = document.querySelector("[data-sidebar]");
         var openBtn = document.querySelector("[data-nav-toggle]");
         var closeBtn = document.querySelector("[data-nav-close]");

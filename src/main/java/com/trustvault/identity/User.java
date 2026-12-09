@@ -19,6 +19,7 @@ public class User {
     private String displayName;
     private UserRole role;
     private Instant createdAt;
+    private Instant notificationsSeenAt;
 
     public User() {
     }
@@ -64,5 +65,13 @@ public class User {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getNotificationsSeenAt() {
+        return notificationsSeenAt;
+    }
+
+    public void markNotificationsSeen(Instant seenAt) {
+        this.notificationsSeenAt = seenAt;
     }
 }

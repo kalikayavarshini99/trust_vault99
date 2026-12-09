@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Notifications')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="form-stack">
+        <article class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Share notifications</h2>
+                    <p class="muted" th:if="${unreadNotifications != null and unreadNotifications > 0}"
+                       th:text="'You have ' + ${unreadNotifications} + ' new notification' + (${unreadNotifications} == 1 ? '' : 's') + ' (' + ${notificationFeed.unreadReceivedCount} + ' received · ' + ${notificationFeed.unreadSentCount} + ' sent).'">
+                        You have new notifications.
+                    </p>
+                    <p class="muted" th:if="${unreadNotifications == null or unreadNotifications == 0}">
+                        All active sharing notifications are up to date.
+                    </p>
+                </div>
+                <form th:if="${unreadNotifications != null and unreadNotifications > 0}"
+                      th:action="@{/notifications/read}" method="post">
+                    <button type="submit" class="btn btn-secondary btn-sm">Mark all as read</button>
+                </form>
+            </div>
+
+            <div class="empty-state" th:if="${notificationFeed == null or #lists.isEmpty(notificationFeed.items)}">
+                No active sent or received document shares right now.
+            </div>
+
+            <div class="table-wrap" th:if="${notificationFeed != null and !#lists.isEmpty(notificationFeed.items)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Type</th>
+                        <th>Document</th>
+                        <th>Person</th>
+                        <th>Access</th>
+                        <th>Timestamp</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="item : ${notificationFeed.items}">
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${item.unread} ? ' badge-action' : ' badge-allowed'"
+                                  th:text="${item.unread} ? 'NEW' : 'READ'">NEW</span>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${item.kind.name() == 'RECEIVED'} ? ' badge-download' : ' badge-owner'"
+                                  th:text="${item.kind.name() == 'RECEIVED'} ? 'RECEIVED' : 'SENT'">RECEIVED</span>
+                        </td>
+                        <td>
+                            <a th:href="@{/d/{id}(id=${item.documentId})}" th:text="${item.fileName}">file</a>
+                        </td>
+                        <td>
+                            <div th:text="${item.kind.name() == 'RECEIVED'} ? 'From: ' + ${item.counterpartName} : 'To: ' + ${item.counterpartName}">Person</div>
+                            <div class="muted" th:text="${item.counterpartEmail}">user@example.com</div>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${item.level.name() == 'DOWNLOAD'} ? ' badge-download' : ' badge-view'"
+                                  th:text="${item.level}">VIEW</span>
+                        </td>
+                        <td class="tabular" th:text="${@fmt.utc(item.at)}">time</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </section>
+</div>
+</body>
+</html>

@@ -4,6 +4,43 @@
 <body>
 <div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
     <section class="form-stack">
+        <article class="card notif-banner"
+                 th:if="${notificationFeed != null and notificationFeed.unreadCount > 0}">
+            <div class="card-header">
+                <div class="actions-inline">
+                    <span class="badge badge-action">NEW</span>
+                    <h2 class="card-title"
+                        th:text="'You have ' + ${notificationFeed.unreadCount} + ' new notification' + (${notificationFeed.unreadCount} == 1 ? '' : 's')">
+                        You have new notifications
+                    </h2>
+                    <span class="muted"
+                          th:text="'(' + ${notificationFeed.unreadReceivedCount} + ' received · ' + ${notificationFeed.unreadSentCount} + ' sent)'">
+                        (0 received · 0 sent)
+                    </span>
+                </div>
+                <div class="actions-inline">
+                    <a class="btn btn-secondary btn-sm" th:href="@{/notifications}">Open all</a>
+                    <form th:action="@{/notifications/read(next='home')}" method="post">
+                        <button type="submit" class="btn btn-primary btn-sm">Mark all as read</button>
+                    </form>
+                </div>
+            </div>
+            <ul class="notif-list">
+                <li th:each="item, iter : ${notificationFeed.items}" th:if="${item.unread and iter.index < 5}">
+                    <span class="badge"
+                          th:classappend="${item.kind.name() == 'RECEIVED'} ? ' badge-download' : ' badge-owner'"
+                          th:text="${item.kind.name() == 'RECEIVED'} ? 'RECEIVED' : 'SENT'">RECEIVED</span>
+                    <span th:text="${item.kind.name() == 'RECEIVED'} ? 'Shared with you:' : 'You shared:'">Shared:</span>
+                    <a th:href="@{/d/{id}(id=${item.documentId})}" th:text="${item.fileName}">document</a>
+                    <span class="muted"
+                          th:text="${item.kind.name() == 'RECEIVED'} ? 'from ' + ${item.counterpartEmail} : 'with ' + ${item.counterpartEmail}">counterpart</span>
+                    <span class="badge"
+                          th:classappend="${item.level.name() == 'DOWNLOAD'} ? ' badge-download' : ' badge-view'"
+                          th:text="${item.level}">VIEW</span>
+                </li>
+            </ul>
+        </article>
+
         <div class="kpi-grid">
             <article class="card">
                 <div class="kpi-value" th:text="${dashboard.ownedDocuments}">0</div>

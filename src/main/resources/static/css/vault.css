@@ -133,6 +133,13 @@ a:hover {
     border-left-color: var(--blue-strong);
 }
 
+.nav-link-split {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
 /* Main workspace */
 .workspace {
     flex: 1;
@@ -195,6 +202,54 @@ a:hover {
     border-radius: 999px;
     font-size: 13px;
     color: var(--ink);
+}
+
+.notif-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+    background: var(--canvas);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.notif-pill:hover {
+    background: var(--wash);
+    border-color: var(--blue);
+    text-decoration: none;
+}
+
+.notif-pill.has-unread {
+    background: var(--wash);
+    border-color: var(--blue);
+    color: var(--blue-strong);
+}
+
+.notif-banner {
+    border-left: 4px solid var(--blue);
+    background: var(--wash);
+}
+
+.notif-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.notif-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
 }
 
 .content {
