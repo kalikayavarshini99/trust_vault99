@@ -104,7 +104,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/").permitAll()
                         .requestMatchers("/healthz", "/login", "/signup", "/api/csrf",
-                                "/css/**", "/js/**", "/images/**").permitAll()
+                                "/css/**", "/js/**", "/images/**", "/fonts/**").permitAll()
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(throttleFilter, UsernamePasswordAuthenticationFilter.class)
@@ -132,18 +132,23 @@ public class SecurityConfig {
                                 new LoginUrlAuthenticationEntryPoint("/login"),
                                 request -> !apiMatcher.matches(request)))
                 .headers(headers -> {
+                    RequestMatcher immutableFonts = PathPatternRequestMatcher.withDefaults().matcher("/fonts/**");
                     RequestMatcher staticAssets = new OrRequestMatcher(
                             PathPatternRequestMatcher.withDefaults().matcher("/css/**"),
                             PathPatternRequestMatcher.withDefaults().matcher("/js/**"),
                             PathPatternRequestMatcher.withDefaults().matcher("/images/**"));
+                    RequestMatcher allPublicStatic = new OrRequestMatcher(staticAssets, immutableFonts);
                     headers
                             .cacheControl(cache -> cache.disable())
                             .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
-                                    new NegatedRequestMatcher(staticAssets),
+                                    new NegatedRequestMatcher(allPublicStatic),
                                     new CacheControlHeadersWriter()))
                             .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
                                     staticAssets,
                                     new StaticHeadersWriter("Cache-Control", "public, max-age=3600")))
+                            .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                    immutableFonts,
+                                    new StaticHeadersWriter("Cache-Control", "public, max-age=31536000, immutable")))
                             .contentSecurityPolicy(csp -> csp.policyDirectives(CSP_POLICY))
                             .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                             .frameOptions(frame -> frame.deny());

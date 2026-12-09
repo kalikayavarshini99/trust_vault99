@@ -41,24 +41,36 @@
             </ul>
         </article>
 
+        <div class="security-strip">
+            <div class="actions-inline">
+                <span class="badge badge-allowed">ACTIVE</span>
+                <strong>Security controls enforced</strong>
+            </div>
+            <div class="security-strip-items">
+                <span>Gatekeeper: Live DB</span>
+                <span>Revocation: Immediate</span>
+                <span>Ledger: HMAC-SHA256</span>
+            </div>
+        </div>
+
         <div class="kpi-grid">
-            <article class="card">
+            <article class="card kpi-card">
                 <div class="kpi-value" th:text="${dashboard.ownedDocuments}">0</div>
                 <div class="kpi-label">Documents you own</div>
             </article>
-            <article class="card">
+            <article class="card kpi-card">
                 <div class="kpi-value" th:text="${@fmt.bytes(dashboard.ownedStorageBytes)}">0 B</div>
                 <div class="kpi-label">Storage used</div>
             </article>
-            <article class="card">
+            <article class="card kpi-card">
                 <div class="kpi-value" th:text="${dashboard.sharedWithMe}">0</div>
                 <div class="kpi-label">Shared with you</div>
             </article>
-            <article class="card">
+            <article class="card kpi-card">
                 <div class="kpi-value" th:text="${dashboard.activeGrantsGiven}">0</div>
                 <div class="kpi-label">Active grants you created</div>
             </article>
-            <article class="card">
+            <article class="card kpi-card">
                 <div class="kpi-value" th:text="${dashboard.eventsLast7Days}">0</div>
                 <div class="kpi-label">Events on your documents (7 days)</div>
             </article>

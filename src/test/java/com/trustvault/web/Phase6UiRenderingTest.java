@@ -118,19 +118,27 @@ class Phase6UiRenderingTest {
         // Anonymous landing, login, signup
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Your documents. Your rules. Your proof.")))
                 .andExpect(content().string(containsString("Sample illustration")))
                 .andExpect(content().string(containsString("Create an account")))
+                .andExpect(content().string(containsString("/css/tokens.css")))
                 .andExpect(content().string(containsString("/images/trustvault-icon.svg")));
         mockMvc.perform(get("/images/trustvault-icon.svg")).andExpect(status().isOk());
         mockMvc.perform(get("/images/trustvault-icon-32.png")).andExpect(status().isOk());
         mockMvc.perform(get("/images/trustvault-icon-192.png")).andExpect(status().isOk());
+        mockMvc.perform(get("/css/tokens.css")).andExpect(status().isOk());
+        mockMvc.perform(get("/fonts/space-grotesk-700.woff2")).andExpect(status().isOk());
+        mockMvc.perform(get("/fonts/manrope-400.woff2")).andExpect(status().isOk());
+        mockMvc.perform(get("/fonts/ibm-plex-mono-400.woff2")).andExpect(status().isOk());
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("auth-page-shell")))
                 .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
                 .andExpect(content().string(containsString("10–128 characters")))
                 .andExpect(content().string(containsString("/js/app.js")));
         mockMvc.perform(get("/signup"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("auth-page-shell")))
                 .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
                 .andExpect(content().string(containsString("data-password-rules=\"signup-rules\"")))
                 .andExpect(content().string(containsString("/js/app.js")));
@@ -170,7 +178,8 @@ class Phase6UiRenderingTest {
                 .andExpect(content().string(containsString("q3-memo.txt")));
         mockMvc.perform(get("/documents").with(user(alice)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("1 active")));
+                .andExpect(content().string(containsString("1 active")))
+                .andExpect(content().string(containsString("You have 1 new notification")));
         mockMvc.perform(get("/upload").with(user(alice))).andExpect(status().isOk());
         mockMvc.perform(get("/d/" + docId).with(user(alice)))
                 .andExpect(status().isOk())

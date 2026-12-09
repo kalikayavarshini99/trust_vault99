@@ -45,13 +45,13 @@ public class DashboardService {
 
     public DashboardView buildOverview(VaultPrincipal actor) {
         DocumentService.OwnedSnapshot ownedSnapshot;
-        int sharedWithMeCount;
+        long sharedWithMeCount;
         long activeGrantsGiven;
         LedgerVerificationResult ledgerStatus;
 
         try (ExecutorService exec = Executors.newVirtualThreadPerTaskExecutor()) {
             Future<DocumentService.OwnedSnapshot> ownedFuture = exec.submit(() -> documentService.getOwnedSnapshot(actor));
-            Future<Integer> sharedFuture = exec.submit(() -> sharingService.listSharedWithMe(actor).size());
+            Future<Long> sharedFuture = exec.submit(() -> sharingService.countActiveSharedWithMe(actor));
             Future<Long> grantsFuture = exec.submit(() -> sharingService.countActiveGrantsGivenBy(actor));
             Future<LedgerVerificationResult> ledgerFuture = actor.isAdmin()
                     ? exec.submit(auditLedger::verify)
@@ -119,7 +119,7 @@ public class DashboardService {
     public record DashboardView(
             int ownedDocuments,
             long ownedStorageBytes,
-            int sharedWithMe,
+            long sharedWithMe,
             long activeGrantsGiven,
             long eventsLast7Days,
             List<LedgerEventSummary> recentActivity,

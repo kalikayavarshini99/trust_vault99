@@ -16,5 +16,7 @@ public interface DocumentRepository extends MongoRepository<VaultDocument, Objec
 
     List<VaultDocument> findByPublicIdInAndStatus(Collection<String> publicIds, DocumentStatus status);
 
+    long countByPublicIdInAndStatus(Collection<String> publicIds, DocumentStatus status);
+
     long countByStatus(DocumentStatus status);
 }

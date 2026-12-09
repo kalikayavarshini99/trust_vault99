@@ -122,6 +122,71 @@ public class NotificationService {
         return new NotificationFeed(unreadTotal, unreadReceived, unreadSent, bounded);
     }
 
+    /**
+     * Lightweight unread notification count for inner pages without hydrating user/document details.
+     */
+    public long countUnread(VaultPrincipal actor) {
+        if (actor == null) {
+            return 0L;
+        }
+
+        Instant seenAt;
+        List<AccessGrant> received;
+        List<AccessGrant> sent;
+        try (ExecutorService exec = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<Instant> seenFuture = exec.submit(() ->
+                    userRepository.findByPublicId(actor.publicId())
+                            .map(User::getNotificationsSeenAt)
+                            .orElse(null));
+            Future<List<AccessGrant>> receivedFuture = exec.submit(() ->
+                    grantRepository.findByGranteeIdAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE));
+            Future<List<AccessGrant>> sentFuture = exec.submit(() ->
+                    grantRepository.findByGrantedByAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE));
+            seenAt = await(seenFuture);
+            received = await(receivedFuture);
+            sent = await(sentFuture);
+        }
+
+        if (received.isEmpty() && sent.isEmpty()) {
+            return 0L;
+        }
+
+        List<AccessGrant> candidates = new ArrayList<>();
+        Set<String> candidateDocIds = new HashSet<>();
+        for (AccessGrant g : received) {
+            if (g.getGrantedAt() != null && (seenAt == null || g.getGrantedAt().isAfter(seenAt))) {
+                candidates.add(g);
+                candidateDocIds.add(g.getDocumentId());
+            }
+        }
+        for (AccessGrant g : sent) {
+            if (g.getGrantedAt() != null && (seenAt == null || g.getGrantedAt().isAfter(seenAt))) {
+                candidates.add(g);
+                candidateDocIds.add(g.getDocumentId());
+            }
+        }
+        if (candidates.isEmpty()) {
+            return 0L;
+        }
+
+        Set<String> activeDocIds = documentRepository
+                .findByPublicIdInAndStatus(candidateDocIds, DocumentStatus.ACTIVE)
+                .stream()
+                .map(VaultDocument::getPublicId)
+                .collect(Collectors.toSet());
+        if (activeDocIds.isEmpty()) {
+            return 0L;
+        }
+
+        long unread = 0L;
+        for (AccessGrant g : candidates) {
+            if (activeDocIds.contains(g.getDocumentId())) {
+                unread++;
+            }
+        }
+        return unread;
+    }
+
     public void markAllRead(VaultPrincipal actor) {
         if (actor == null) {
             return;

@@ -30,12 +30,12 @@ class MigrationRunnerTest {
         List<MigrationRecord> initial = mongoTemplate.findAll(MigrationRecord.class);
         assertThat(initial)
                 .extracting(MigrationRecord::getVersion)
-                .containsExactly("V001", "V002", "V003", "V004", "V005", "V006");
+                .containsExactly("V001", "V002", "V003", "V004", "V005", "V006", "V007");
 
         migrationRunner.runPendingMigrations();
 
         List<MigrationRecord> afterRerun = mongoTemplate.findAll(MigrationRecord.class);
-        assertThat(afterRerun).hasSize(6);
+        assertThat(afterRerun).hasSize(7);
 
         assertUniqueIndex("users", "idx_users_email");
         assertUniqueIndex("users", "idx_users_public_id");
@@ -49,6 +49,9 @@ class MigrationRunnerTest {
         assertIndexExists("grants", "idx_grants_granted_by_status");
         assertIndexExists("ledger_events", "idx_ledger_doc_at");
         assertIndexExists("ledger_events", "idx_ledger_action_seq");
+        assertIndexExists("grants", "idx_grants_grantee_status_at");
+        assertIndexExists("grants", "idx_grants_granted_by_status_at");
+        assertIndexExists("documents", "idx_documents_status");
     }
 
     @Test

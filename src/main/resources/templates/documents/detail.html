@@ -36,8 +36,9 @@
                     <p class="flash" th:if="${preview.notice}" th:text="${preview.notice}"></p>
                     <div th:if="${preview.kind.name() == 'IMAGES'}">
                         <img class="preview-image"
-                             th:each="imgUri : ${preview.imageDataUris}"
+                             th:each="imgUri, iter : ${preview.imageDataUris}"
                              th:src="${imgUri}"
+                             th:attr="loading=${iter.index == 0 ? 'eager' : 'lazy'}"
                              alt="Watermarked document preview">
                     </div>
                     <pre class="preview-text" th:if="${preview.kind.name() == 'TEXT'}" th:text="${preview.plainText}"></pre>

@@ -3,54 +3,61 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TrustVault · Share a file. Take it back. Prove who opened it.</title>
+    <title>TrustVault · Your documents. Your rules. Your proof.</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg}">
     <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png}">
     <link rel="apple-touch-icon" sizes="192x192" th:href="@{/images/trustvault-icon-192.png}">
+    <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/space-grotesk-700.woff2}" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-400.woff2}" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-600.woff2}" crossorigin>
+    <link rel="stylesheet" th:href="@{/css/tokens.css}">
     <link rel="stylesheet" th:href="@{/css/landing.css}">
 </head>
 <body>
 <header class="landing-header">
     <a class="brand-mark" th:href="@{/}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z"/>
-            <circle cx="12" cy="10.5" r="1.8"/>
-            <path d="M12 12.3v3.2"/>
-        </svg>
+        <img class="brand-icon" th:src="@{/images/trustvault-icon.svg}" alt="" width="30" height="30">
         <span>TrustVault</span>
     </a>
+    <nav class="header-actions" aria-label="Account links">
+        <a class="btn btn-outline btn-sm" th:href="@{/login}">Sign in</a>
+        <a class="btn btn-navy btn-sm" th:href="@{/signup}">Create an account</a>
+    </nav>
 </header>
 
 <main class="landing-main">
     <section class="hero-grid">
         <div>
-            <h1 class="hero-title">Share a file. Take it back. Prove who opened it.</h1>
+            <span class="hero-eyebrow">ZERO-TRUST DOCUMENT CONTROL</span>
+            <h1 class="hero-title">Your documents. Your rules. Your proof.</h1>
             <p class="hero-copy">
-                TrustVault keeps confidential documents private until you share them, with view-only or
-                download access per person. Revoking access works on the very next request, and every upload,
-                share, view and download is written to a sealed record nobody can quietly edit.
+                Share confidential documents with precision. Control every permission. Revoke access instantly. Verify every action.
             </p>
             <div class="hero-actions">
                 <a class="btn btn-navy" th:href="@{/signup}">Create an account</a>
                 <a class="btn btn-outline" th:href="@{/login}">Sign in</a>
             </div>
+            <div class="hero-specs">
+                <span>No public URLs</span>
+                <span>Zero permission caching</span>
+                <span>HMAC-SHA256 ledger</span>
+            </div>
         </div>
 
-        <aside class="sample-card" aria-label="Sample document audit chain illustration">
+        <aside class="sample-card" aria-label="Sample document security activity timeline">
             <div class="sample-card-head">
-                <h2>The record for one document</h2>
+                <h2>Security activity timeline</h2>
                 <span class="sample-tag">Sample illustration</span>
             </div>
             <p class="sample-sub">
-                Each entry carries its own fingerprint and the one before it. Change any entry and the chain no longer adds up.
+                Illustrative chain for one document. Every security action is HMAC-SHA256 chained and anchored monotonically.
             </p>
             <ol class="sample-list">
                 <li class="sample-item">
                     <span class="sample-dot" aria-hidden="true"></span>
                     <div>
-                        <div class="sample-title">Uploaded Q3-board-pack.pdf</div>
-                        <div class="sample-meta">Asha</div>
+                        <div class="sample-title">1. Document uploaded</div>
+                        <div class="sample-meta">Asha · Q3-board-pack.pdf · ALLOWED</div>
                     </div>
                     <div class="sample-hash">
                         <div>#a41f09c2</div>
@@ -60,8 +67,8 @@
                 <li class="sample-item">
                     <span class="sample-dot" aria-hidden="true"></span>
                     <div>
-                        <div class="sample-title">Shared</div>
-                        <div class="sample-meta">Asha, with Bala, view only</div>
+                        <div class="sample-title">2. Permission granted</div>
+                        <div class="sample-meta">Asha granted Bala VIEW ONLY access</div>
                     </div>
                     <div class="sample-hash">
                         <div>#c7e3d1a8</div>
@@ -71,8 +78,8 @@
                 <li class="sample-item">
                     <span class="sample-dot" aria-hidden="true"></span>
                     <div>
-                        <div class="sample-title">Opened</div>
-                        <div class="sample-meta">Bala</div>
+                        <div class="sample-title">3. Document viewed</div>
+                        <div class="sample-meta">Bala · watermarked preview rendered</div>
                     </div>
                     <div class="sample-hash">
                         <div>#19b6f4e2</div>
@@ -82,8 +89,8 @@
                 <li class="sample-item is-before-refused">
                     <span class="sample-dot" aria-hidden="true"></span>
                     <div>
-                        <div class="sample-title">Revoked access</div>
-                        <div class="sample-meta">Asha, Bala's access ended</div>
+                        <div class="sample-title">4. Access revoked</div>
+                        <div class="sample-meta">Asha ended Bala's active grant</div>
                     </div>
                     <div class="sample-hash">
                         <div>#e2087cb5</div>
@@ -93,11 +100,12 @@
                 <li class="sample-item is-refused">
                     <span class="sample-dot" aria-hidden="true"></span>
                     <div>
-                        <div class="sample-title">Bala tried the old link: refused</div>
-                        <div class="sample-meta">Server answered 404</div>
+                        <div class="sample-title">5. Previously authorized link refused</div>
+                        <div class="sample-meta">Next HTTP request denied (404 · ACCESS_DENIED logged)</div>
                     </div>
                     <div class="sample-hash">
-                        <div class="sample-follows">not in the chain</div>
+                        <div>DENIED</div>
+                        <div class="sample-follows">recorded on ledger</div>
                     </div>
                 </li>
             </ol>
@@ -106,20 +114,24 @@
 
     <section class="pillars" aria-label="Security guarantees">
         <div class="pillar">
+            <span class="pillar-code">G1 · G2</span>
             <h3>Checked on the server, every time</h3>
-            <p>Live database authorization on every UI and API request.</p>
+            <p>Live MongoDB Gatekeeper evaluation on every UI and API request; revocations apply immediately.</p>
         </div>
         <div class="pillar">
-            <h3>No public links</h3>
-            <p>Files are streamed only through authenticated routes.</p>
-        </div>
-        <div class="pillar">
+            <span class="pillar-code">G3</span>
             <h3>View or download, per person</h3>
-            <p>Viewers get watermarked previews, never raw file bytes.</p>
+            <p>VIEW grantees receive watermarked server previews only — never original downloadable file bytes.</p>
         </div>
         <div class="pillar">
-            <h3>Tamper-evident audit trail</h3>
-            <p>HMAC-SHA256 chained ledger entries catch silent edits.</p>
+            <span class="pillar-code">G4</span>
+            <h3>Owner-only sharing control</h3>
+            <p>Only the document owner or explicitly authorized administrators may share, revoke, or delete.</p>
+        </div>
+        <div class="pillar">
+            <span class="pillar-code">G5</span>
+            <h3>Tamper-evident audit ledger</h3>
+            <p>Append-only HMAC-SHA256 chained events with monotonic checkpoints detect silent modification.</p>
         </div>
     </section>
 </main>

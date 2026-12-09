@@ -6,16 +6,20 @@
     <title>Unexpected error · TrustVault</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg}">
     <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png}">
+    <link rel="stylesheet" th:href="@{/css/tokens.css}">
     <link rel="stylesheet" th:href="@{/css/auth.css}">
 </head>
 <body>
 <main class="auth-shell">
     <section class="auth-card">
-        <a class="brand" th:href="@{/}"><span>TrustVault</span></a>
+        <a class="brand" th:href="@{/}">
+            <img class="brand-icon" th:src="@{/images/trustvault-icon.svg}" alt="" width="28" height="28">
+            <span>TrustVault</span>
+        </a>
         <h1>500 · Something went wrong</h1>
         <p class="tagline">An unexpected error occurred while processing your request.</p>
-        <p class="auth-switch" th:if="${correlationId}">Reference: <code th:text="${correlationId}">id</code></p>
-        <a class="btn-primary" th:href="@{/}">Return home</a>
+        <p class="auth-switch" th:if="${correlationId}">Reference: <code class="mono" th:text="${correlationId}">id</code></p>
+        <a class="btn-primary" th:href="@{/documents}">Return to documents</a>
     </section>
 </main>
 </body>

@@ -231,6 +231,16 @@ public class SharingService {
                 .collect(Collectors.groupingBy(AccessGrant::getDocumentId, Collectors.counting()));
     }
 
+    public long countActiveSharedWithMe(VaultPrincipal actor) {
+        List<AccessGrant> grants = grantRepository
+                .findByGranteeIdAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE);
+        if (grants.isEmpty()) {
+            return 0L;
+        }
+        List<String> docIds = grants.stream().map(AccessGrant::getDocumentId).distinct().toList();
+        return documentRepository.countByPublicIdInAndStatus(docIds, DocumentStatus.ACTIVE);
+    }
+
     public long countActiveGrantsGivenBy(VaultPrincipal actor) {
         return grantRepository.countByGrantedByAndStatus(actor.publicId(), GrantStatus.ACTIVE);
     }

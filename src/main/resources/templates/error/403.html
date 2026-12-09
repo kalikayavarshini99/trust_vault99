@@ -6,12 +6,16 @@
     <title>Access denied · TrustVault</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg}">
     <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png}">
+    <link rel="stylesheet" th:href="@{/css/tokens.css}">
     <link rel="stylesheet" th:href="@{/css/auth.css}">
 </head>
 <body>
 <main class="auth-shell">
     <section class="auth-card">
-        <a class="brand" th:href="@{/}"><span>TrustVault</span></a>
+        <a class="brand" th:href="@{/}">
+            <img class="brand-icon" th:src="@{/images/trustvault-icon.svg}" alt="" width="28" height="28">
+            <span>TrustVault</span>
+        </a>
         <h1>403 · Access denied</h1>
         <p class="tagline">You do not have permission to perform that action.</p>
         <a class="btn-primary" th:href="@{/documents}">Return to documents</a>

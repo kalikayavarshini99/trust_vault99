@@ -38,7 +38,7 @@ class HealthAndSecurityBaselineTest {
     void unauthenticatedRequestsAreDeniedByDefault() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Share a file. Take it back. Prove who opened it.")));
+                .andExpect(content().string(containsString("Your documents. Your rules. Your proof.")));
         mockMvc.perform(get("/documents"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));

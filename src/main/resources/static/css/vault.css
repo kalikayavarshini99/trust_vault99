@@ -1,26 +1,17 @@
-:root {
-    --canvas: #FFFFFF;
-    --ink: #0B2A55;
-    --ink-2: #3F5A87;
-    --muted: #5A6E94;
-    --blue: #1F57D6;
-    --blue-strong: #143F9E;
-    --wash: #EDF2FD;
-    --line: #D8E1F0;
-    --ok: #0E7A55;
-    --deny: #B3261E;
-    --warn: #8A5A00;
-}
-
 * { box-sizing: border-box; }
 
 body {
     margin: 0;
-    background: var(--canvas);
+    background: var(--surface);
     color: var(--ink);
-    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    font-family: var(--font-body);
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .wordmark, .page-title, .card-title, .nav-link {
+    font-family: var(--font-display);
 }
 
 a {
@@ -34,12 +25,20 @@ a:hover {
 }
 
 :focus-visible {
-    outline: 3px solid rgba(31, 87, 214, 0.38);
+    outline: 3px solid rgba(31, 87, 214, 0.4);
     outline-offset: 2px;
 }
 
-.mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
+
+.mono,
+td.tabular {
+    font-family: var(--font-mono);
     font-size: 12px;
 }
 
@@ -52,7 +51,7 @@ a:hover {
     min-height: 100vh;
 }
 
-/* Left sidebar (248px) */
+/* Left navigation sidebar (248px) */
 .sidebar {
     width: 248px;
     flex-shrink: 0;
@@ -75,30 +74,53 @@ a:hover {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 700;
     color: var(--ink);
     text-decoration: none;
+    letter-spacing: -0.01em;
 }
 
 .wordmark:hover {
     text-decoration: none;
 }
 
-.wordmark svg {
-    width: 24px;
-    height: 24px;
-    color: var(--blue);
+.brand-icon {
+    width: 26px;
+    height: 26px;
+    display: block;
+    flex-shrink: 0;
 }
 
 .sidebar-close {
     display: none;
-    background: none;
+    background: var(--canvas);
     border: 1px solid var(--line);
     border-radius: 6px;
     color: var(--ink);
-    padding: 4px 8px;
+    font-family: var(--font-body);
+    padding: 4px 10px;
     cursor: pointer;
+}
+
+.sidebar-foot {
+    margin-top: auto;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+.sidebar-foot strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 12px;
+    color: var(--ink);
+    margin-bottom: 2px;
 }
 
 .nav-list {
@@ -113,11 +135,13 @@ a:hover {
 .nav-link {
     display: block;
     padding: 10px 12px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     border-left: 3px solid transparent;
     color: var(--ink-2);
+    font-size: 14px;
     font-weight: 500;
     text-decoration: none;
+    transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .nav-link:hover {
@@ -140,7 +164,7 @@ a:hover {
     gap: 8px;
 }
 
-/* Main workspace */
+/* Right-anchored main workspace */
 .workspace {
     flex: 1;
     min-width: 0;
@@ -150,7 +174,7 @@ a:hover {
 
 .topbar {
     height: 64px;
-    padding: 0 24px;
+    padding: 0 28px;
     border-bottom: 1px solid var(--line);
     display: flex;
     align-items: center;
@@ -173,15 +197,17 @@ a:hover {
     border-radius: 6px;
     padding: 6px 10px;
     color: var(--ink);
+    font-family: var(--font-body);
     font-weight: 600;
     cursor: pointer;
 }
 
 .page-title {
     margin: 0;
-    font-size: 18px;
+    font-size: 19px;
     font-weight: 700;
     color: var(--ink);
+    letter-spacing: -0.01em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -190,18 +216,21 @@ a:hover {
 .topbar-right {
     display: flex;
     align-items: center;
-    gap: 12px;
+    justify-content: flex-end;
+    gap: 10px;
 }
 
 .user-chip {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 12px;
+    padding: 5px 12px;
     border: 1px solid var(--line);
     border-radius: 999px;
     font-size: 13px;
+    font-weight: 500;
     color: var(--ink);
+    background: var(--surface);
 }
 
 .notif-pill {
@@ -216,6 +245,7 @@ a:hover {
     background: var(--canvas);
     text-decoration: none;
     white-space: nowrap;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
 .notif-pill:hover {
@@ -254,12 +284,12 @@ a:hover {
 
 .profile-meta {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
     gap: 12px;
     margin: 0 0 18px;
-    padding: 12px 14px;
+    padding: 14px 16px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--wash);
 }
 
@@ -321,7 +351,7 @@ a:hover {
     padding: 10px 12px;
     list-style: none;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--wash);
     display: flex;
     flex-direction: column;
@@ -333,13 +363,15 @@ a:hover {
 .password-rules li {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
 }
 
 .password-rules [data-rule-state] {
     display: inline-block;
-    min-width: 34px;
-    font-weight: 700;
+    min-width: 36px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
     color: var(--muted);
 }
 
@@ -354,26 +386,28 @@ a:hover {
 .content {
     width: 100%;
     max-width: 1200px;
-    margin: 0 auto;
-    padding: 24px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 24px 28px 40px;
     display: flex;
     flex-direction: column;
     gap: 24px;
 }
 
-/* Cards & grids */
+/* Cards & KPI grids */
 .card {
     background: var(--canvas);
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 20px 24px;
-    box-shadow: 0 1px 1px rgba(11, 42, 85, 0.03);
+    border-radius: var(--radius-card);
+    padding: 22px 24px;
+    box-shadow: var(--shadow-subtle);
 }
 
 .card-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 16px;
 }
@@ -381,17 +415,46 @@ a:hover {
 .card-title {
     margin: 0;
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--ink);
+    letter-spacing: -0.01em;
+}
+
+.security-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--ok);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-subtle);
+}
+
+.security-strip-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-2);
 }
 
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
     gap: 16px;
 }
 
+.kpi-card {
+    border-top: 3px solid var(--blue);
+}
+
 .kpi-value {
+    font-family: var(--font-display);
     font-size: 28px;
     font-weight: 700;
     line-height: 1.2;
@@ -402,12 +465,13 @@ a:hover {
 
 .kpi-label {
     font-size: 13px;
+    font-weight: 500;
     color: var(--muted);
 }
 
 .two-col {
     display: grid;
-    grid-template-columns: 1.35fr 0.65fr;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
     gap: 24px;
     align-items: start;
 }
@@ -415,6 +479,7 @@ a:hover {
 /* Tables */
 .table-wrap {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 table {
@@ -430,24 +495,33 @@ th, td {
 }
 
 th {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     color: var(--muted);
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+tbody tr {
+    transition: background-color 0.12s ease;
+}
+
+tbody tr:hover {
+    background: var(--surface);
 }
 
 tbody tr:last-child td {
     border-bottom: none;
 }
 
-/* Badges (never color alone) */
+/* Badges (status text always explicit) */
 .badge {
     display: inline-flex;
     align-items: center;
     padding: 3px 9px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     border: 1px solid transparent;
     white-space: nowrap;
@@ -472,6 +546,7 @@ tbody tr:last-child td {
 .badge-action {
     background: var(--wash);
     color: var(--blue-strong);
+    font-family: var(--font-mono);
 }
 
 .badge-allowed {
@@ -499,14 +574,16 @@ tbody tr:last-child td {
     justify-content: center;
     gap: 6px;
     padding: 8px 16px;
-    border-radius: 8px;
-    font-size: 14px;
+    border-radius: var(--radius-control);
+    font-family: var(--font-body);
+    font-size: 13px;
     font-weight: 600;
     border: 1px solid transparent;
     cursor: pointer;
     text-decoration: none;
     background: var(--canvas);
     color: var(--ink);
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .btn:hover {
@@ -560,6 +637,7 @@ tbody tr:last-child td {
     flex-wrap: wrap;
     gap: 12px;
     align-items: flex-end;
+    justify-content: flex-end;
 }
 
 .field {
@@ -578,18 +656,27 @@ input[type="text"],
 input[type="email"],
 input[type="password"],
 select {
-    padding: 8px 12px;
+    padding: 9px 12px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
+    font-family: var(--font-body);
     font-size: 14px;
     color: var(--ink);
     background: var(--canvas);
+    transition: border-color 0.14s ease;
+}
+
+input[type="text"]:hover,
+input[type="email"]:hover,
+input[type="password"]:hover,
+select:hover {
+    border-color: var(--ink-2);
 }
 
 /* Flash banners (4px left border) */
 .flash {
     padding: 12px 16px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     border: 1px solid var(--line);
     border-left: 4px solid var(--blue);
     background: var(--wash);
@@ -613,14 +700,15 @@ select {
 /* Upload drop zone */
 .dropzone {
     border: 2px dashed var(--line);
-    border-radius: 10px;
-    padding: 32px 24px;
+    border-radius: var(--radius-card);
+    padding: 36px 24px;
     text-align: center;
-    background: #FAFBFD;
+    background: var(--surface);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 12px;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .dropzone.is-dragover {
@@ -631,9 +719,9 @@ select {
 /* Preview pane */
 .preview-box {
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     padding: 16px;
-    background: #FAFBFD;
+    background: var(--surface);
 }
 
 .preview-image {
@@ -649,7 +737,7 @@ select {
     margin: 0;
     white-space: pre-wrap;
     word-break: break-word;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     color: var(--ink);
     max-height: 520px;
@@ -676,7 +764,8 @@ select {
 .pagination {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
+    gap: 12px;
     margin-top: 16px;
 }
 
@@ -694,7 +783,7 @@ select {
     border-left: 2px solid var(--line);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
     .sidebar {
         position: fixed;
         inset: 0 auto 0 0;
@@ -717,11 +806,31 @@ select {
     }
 }
 
+@media (max-width: 680px) {
+    .topbar {
+        height: auto;
+        min-height: 60px;
+        padding: 12px 16px;
+        flex-wrap: wrap;
+    }
+    .topbar-right {
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+    .content {
+        padding: 16px;
+    }
+}
+
 @media (max-width: 560px) {
     .kpi-grid {
         grid-template-columns: 1fr;
     }
-    .content {
+    .card {
         padding: 16px;
+    }
+    .form-row {
+        justify-content: stretch;
     }
 }
