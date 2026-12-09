@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File too large · TrustVault</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
+</head>
+<body>
+<main class="auth-shell">
+    <section class="auth-card">
+        <a class="brand" th:href="@{/}"><span>TrustVault</span></a>
+        <h1>413 · File exceeds 10 MB limit</h1>
+        <p class="tagline">TrustVault limits individual uploads to 10 MB. Choose a smaller PDF, PNG, JPEG, TXT, MD, or CSV file and try again.</p>
+        <a class="btn-primary" th:href="@{/upload}">Back to upload</a>
+    </section>
+</main>
+</body>
+</html>

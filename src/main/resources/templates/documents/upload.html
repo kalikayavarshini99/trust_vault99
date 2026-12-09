@@ -9,11 +9,12 @@
         </div>
 
         <div class="flash flash-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+        <div class="flash flash-error" data-upload-error hidden role="alert"></div>
 
-        <form th:action="@{/upload}" method="post" enctype="multipart/form-data" class="form-stack">
+        <form th:action="@{/upload}" method="post" enctype="multipart/form-data" class="form-stack" data-upload-form>
             <div class="dropzone" data-dropzone>
                 <label for="file">Select a file to store privately in TrustVault</label>
-                <input id="file" name="file" type="file" required data-file-input>
+                <input id="file" name="file" type="file" required data-file-input data-max-bytes="10485760">
                 <p class="muted" data-file-label>PDF, PNG, JPEG, TXT, MD, or CSV · max 10 MB · magic bytes verified</p>
             </div>
             <div class="actions-inline">

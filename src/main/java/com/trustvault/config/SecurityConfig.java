@@ -99,9 +99,9 @@ public class SecurityConfig {
         http
                 .cors(Customizer.withDefaults())
                 // AUTHZ: Deny by default; permit only health probe, auth pages, static assets, CSRF endpoint,
-                // and internal ASYNC dispatches after StreamingResponseBody passes REQUEST auth + Gatekeeper.
+                // internal ASYNC dispatches for StreamingResponseBody, and internal ERROR dispatches to /error.
                 .authorizeHttpRequests(auth -> auth
-                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/").permitAll()
                         .requestMatchers("/healthz", "/login", "/signup", "/api/csrf",
                                 "/css/**", "/js/**", "/images/**").permitAll()

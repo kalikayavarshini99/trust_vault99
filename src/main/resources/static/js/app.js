@@ -89,17 +89,64 @@
             });
         });
 
-        // Upload dropzone feedback
+        // Upload dropzone feedback and client-side size guard (server still enforces 10 MB)
         var dropzone = document.querySelector("[data-dropzone]");
         var fileInput = document.querySelector("[data-file-input]");
         var fileLabel = document.querySelector("[data-file-label]");
+        var uploadForm = document.querySelector("[data-upload-form]");
+        var uploadError = document.querySelector("[data-upload-error]");
+
+        var formatSizeMb = function (bytes) {
+            return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+        };
+
+        var validateSelectedFile = function () {
+            if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+                if (uploadError) {
+                    uploadError.textContent = "";
+                    uploadError.hidden = true;
+                }
+                return true;
+            }
+            var selected = fileInput.files[0];
+            var maxBytes = parseInt(fileInput.getAttribute("data-max-bytes") || "10485760", 10);
+            if (selected.size === 0) {
+                if (uploadError) {
+                    uploadError.textContent = "Selected file is empty (0 bytes). Please choose a non-empty file.";
+                    uploadError.hidden = false;
+                }
+                return false;
+            }
+            if (selected.size > maxBytes) {
+                if (uploadError) {
+                    uploadError.textContent = "File exceeds the 10 MB limit (" + formatSizeMb(selected.size) + "). Please choose a smaller file.";
+                    uploadError.hidden = false;
+                }
+                return false;
+            }
+            if (uploadError) {
+                uploadError.textContent = "";
+                uploadError.hidden = true;
+            }
+            return true;
+        };
 
         if (fileInput && fileLabel) {
             fileInput.addEventListener("change", function () {
                 if (fileInput.files && fileInput.files.length > 0) {
-                    fileLabel.textContent = "Selected: " + fileInput.files[0].name;
+                    var selected = fileInput.files[0];
+                    fileLabel.textContent = "Selected: " + selected.name + " (" + formatSizeMb(selected.size) + ")";
                 } else {
-                    fileLabel.textContent = "PDF, PNG, JPEG, TXT, MD, or CSV · max 10 MB";
+                    fileLabel.textContent = "PDF, PNG, JPEG, TXT, MD, or CSV · max 10 MB · magic bytes verified";
+                }
+                validateSelectedFile();
+            });
+        }
+
+        if (uploadForm) {
+            uploadForm.addEventListener("submit", function (event) {
+                if (!validateSelectedFile()) {
+                    event.preventDefault();
                 }
             });
         }

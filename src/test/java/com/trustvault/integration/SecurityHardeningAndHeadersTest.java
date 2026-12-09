@@ -29,6 +29,8 @@ import com.trustvault.vault.PreviewRenderer;
 import com.trustvault.vault.PreviewRenderer.PreviewKind;
 import com.trustvault.vault.PreviewRenderer.PreviewPayload;
 import com.trustvault.vault.VaultDocument;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -254,6 +256,76 @@ class SecurityHardeningAndHeadersTest {
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("email", email)
                         .param("password", "StrongPassword123!"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void T27_errorHandlersReturnSafeStructuredResponsesWithoutRawPages() throws Exception {
+        byte[] slightlyOver10Mb = new byte[(10 * 1024 * 1024) + 128];
+        System.arraycopy("%PDF-1.4\n".getBytes(StandardCharsets.US_ASCII), 0, slightlyOver10Mb, 0, 9);
+        MockMultipartFile tooLarge = new MockMultipartFile(
+                "file", "oversized.pdf", "application/pdf", slightlyOver10Mb);
+
+        // UI oversized upload -> styled upload page with 400 and nav layout
+        mockMvc.perform(multipart("/upload")
+                        .file(tooLarge)
+                        .with(user(alice))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("Upload document")))
+                .andExpect(content().string(containsString("10 MB")));
+
+        // API oversized upload -> 400 JSON
+        mockMvc.perform(multipart("/api/documents")
+                        .file(tooLarge)
+                        .with(user(alice))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("10 MB")));
+
+        // Malformed non-multipart upload -> 400 (never 500)
+        mockMvc.perform(post("/upload")
+                        .with(user(alice))
+                        .with(csrf())
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("not multipart"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("Invalid upload request")));
+
+        mockMvc.perform(post("/api/documents")
+                        .with(user(alice))
+                        .with(csrf())
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("not multipart"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("Invalid upload request")));
+
+        // Malformed JSON request body -> 400 (never 500)
+        String docId = uploadAsAlice("json-check.txt", "safe");
+        mockMvc.perform(post("/api/documents/" + docId + "/grants")
+                        .with(user(alice))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": "))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("Malformed request body")));
+
+        // Container ERROR dispatch to /error for 413 renders styled TrustVault 413 page
+        mockMvc.perform(get("/error")
+                        .header("Accept", "text/html")
+                        .with(req -> {
+                            req.setDispatcherType(DispatcherType.ERROR);
+                            req.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 413);
+                            req.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/upload");
+                            return req;
+                        }))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(content().string(containsString("413")))
+                .andExpect(content().string(containsString("10 MB")))
+                .andExpect(content().string(containsString("Back to upload")));
+
+        // Direct external GET /error remains protected for unauthenticated requests
+        mockMvc.perform(get("/error"))
                 .andExpect(status().is3xxRedirection());
     }
 

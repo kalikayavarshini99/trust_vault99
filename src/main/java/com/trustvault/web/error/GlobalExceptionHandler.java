@@ -12,11 +12,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -53,15 +55,16 @@ public class GlobalExceptionHandler {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of("error", ex.getMessage()));
         }
-        ModelAndView mv = new ModelAndView("documents/upload", HttpStatus.BAD_REQUEST);
-        mv.addObject("errorMessage", ex.getMessage());
-        return mv;
+        return uploadErrorView(ex.getMessage());
     }
 
     @ExceptionHandler(SharingException.class)
-    public ResponseEntity<Map<String, String>> handleSharing(SharingException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("error", ex.getMessage()));
+    public Object handleSharing(SharingException ex, HttpServletRequest request) {
+        if (isApiRequest(request)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", ex.getMessage()));
+        }
+        return errorView("error/403", HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
@@ -71,9 +74,24 @@ public class GlobalExceptionHandler {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of("error", message));
         }
-        ModelAndView mv = new ModelAndView("documents/upload", HttpStatus.BAD_REQUEST);
-        mv.addObject("errorMessage", message);
-        return mv;
+        return uploadErrorView(message);
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public Object handleMultipart(MultipartException ex, HttpServletRequest request) {
+        log.warn("Invalid multipart upload request: {}", ex.getMessage());
+        String message = "Invalid upload request. Ensure a single file under 10 MB is selected.";
+        if (isApiRequest(request)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", message));
+        }
+        return uploadErrorView(message);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", "Malformed request body"));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -118,6 +136,14 @@ public class GlobalExceptionHandler {
         String accept = request.getHeader("Accept");
         return (uri != null && uri.startsWith("/api/"))
                 || (accept != null && accept.contains("application/json") && !accept.contains("text/html"));
+    }
+
+    private static ModelAndView uploadErrorView(String message) {
+        ModelAndView mv = new ModelAndView("documents/upload", HttpStatus.BAD_REQUEST);
+        mv.addObject("activeNav", "upload");
+        mv.addObject("pageTitle", "Upload document");
+        mv.addObject("errorMessage", message);
+        return mv;
     }
 
     private static ModelAndView errorView(String viewName, HttpStatus status) {

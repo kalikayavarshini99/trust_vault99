@@ -16,11 +16,15 @@ spring:
 
 server:
   port: ${PORT:8080}
+  tomcat:
+    max-swallow-size: 16MB
   compression:
     enabled: true
     min-response-size: 1024
     mime-types: text/html,text/xml,text/plain,text/css,application/javascript,application/json
   error:
+    whitelabel:
+      enabled: false
     include-message: never
     include-stacktrace: never
     include-binding-errors: never
