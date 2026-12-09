@@ -44,7 +44,9 @@ public class LoginAuditHandlers extends SavedRequestAwareAuthenticationSuccessHa
             Authentication authentication) throws IOException, ServletException {
         if (authentication.getPrincipal() instanceof VaultPrincipal principal) {
             String ip = clientIp(request);
-            loginThrottle.reset(principal.email(), ip);
+            if (!Boolean.TRUE.equals(request.getAttribute(LoginThrottle.ATTR_NO_THROTTLE_RECORD))) {
+                loginThrottle.reset(principal.email(), ip);
+            }
             auditLedger.append(new LedgerEntry(
                     principal.publicId(),
                     principal.email(),

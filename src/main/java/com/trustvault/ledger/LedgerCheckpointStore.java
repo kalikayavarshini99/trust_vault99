@@ -3,6 +3,7 @@ package com.trustvault.ledger;
 import com.mongodb.ConnectionString;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
+import com.mongodb.client.result.UpdateResult;
 import com.trustvault.config.VaultProperties;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
@@ -185,10 +186,6 @@ public class LedgerCheckpointStore {
     }
 
     private static void upsertMonotonic(MongoTemplate template, LedgerCheckpoint candidate) {
-        LedgerCheckpoint existing = template.findById(LedgerCheckpoint.PRIMARY_ID, LedgerCheckpoint.class);
-        if (existing != null && existing.getSeq() >= candidate.getSeq()) {
-            return;
-        }
         Query q = Query.query(Criteria.where("_id").is(LedgerCheckpoint.PRIMARY_ID)
                 .orOperator(
                         Criteria.where("seq").lt(candidate.getSeq()),
@@ -198,10 +195,13 @@ public class LedgerCheckpointStore {
                 .set("headMac", candidate.getHeadMac())
                 .set("at", candidate.getAt())
                 .set("checkpointMac", candidate.getCheckpointMac());
-        if (existing == null) {
-            template.upsert(Query.query(Criteria.where("_id").is(LedgerCheckpoint.PRIMARY_ID)), u, LedgerCheckpoint.class);
-        } else {
-            template.updateFirst(q, u, LedgerCheckpoint.class);
+        UpdateResult res = template.updateFirst(q, u, LedgerCheckpoint.class);
+        if (res.getMatchedCount() == 0L) {
+            LedgerCheckpoint existing = template.findById(LedgerCheckpoint.PRIMARY_ID, LedgerCheckpoint.class);
+            if (existing == null) {
+                template.upsert(Query.query(Criteria.where("_id").is(LedgerCheckpoint.PRIMARY_ID)), u,
+                        LedgerCheckpoint.class);
+            }
         }
     }
 

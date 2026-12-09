@@ -15,6 +15,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -49,41 +53,53 @@ public class NotificationService {
             return NotificationFeed.empty();
         }
 
-        Instant seenAt = userRepository.findByPublicId(actor.publicId())
-                .map(User::getNotificationsSeenAt)
-                .orElse(null);
-
-        List<AccessGrant> received = grantRepository
-                .findByGranteeIdAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE);
-        List<AccessGrant> sent = grantRepository
-                .findByGrantedByAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE);
+        Instant seenAt;
+        List<AccessGrant> received;
+        List<AccessGrant> sent;
+        try (ExecutorService exec = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<Instant> seenFuture = exec.submit(() ->
+                    userRepository.findByPublicId(actor.publicId())
+                            .map(User::getNotificationsSeenAt)
+                            .orElse(null));
+            Future<List<AccessGrant>> receivedFuture = exec.submit(() ->
+                    grantRepository.findByGranteeIdAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE));
+            Future<List<AccessGrant>> sentFuture = exec.submit(() ->
+                    grantRepository.findByGrantedByAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE));
+            seenAt = await(seenFuture);
+            received = await(receivedFuture);
+            sent = await(sentFuture);
+        }
 
         if (received.isEmpty() && sent.isEmpty()) {
             return NotificationFeed.empty();
         }
 
         Set<String> docIds = new HashSet<>();
-        received.forEach(g -> docIds.add(g.getDocumentId()));
-        sent.forEach(g -> docIds.add(g.getDocumentId()));
+        Set<String> userIds = new HashSet<>();
+        for (AccessGrant g : received) {
+            docIds.add(g.getDocumentId());
+            userIds.add(g.getGrantedBy());
+        }
+        for (AccessGrant g : sent) {
+            docIds.add(g.getDocumentId());
+            userIds.add(g.getGranteeId());
+        }
 
-        Map<String, VaultDocument> activeDocs = documentRepository
-                .findByPublicIdInAndStatus(docIds, DocumentStatus.ACTIVE)
-                .stream()
-                .collect(Collectors.toMap(VaultDocument::getPublicId, Function.identity()));
+        Map<String, VaultDocument> activeDocs;
+        Map<String, User> usersById;
+        try (ExecutorService exec = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<Map<String, VaultDocument>> docsFuture = exec.submit(() ->
+                    documentRepository.findByPublicIdInAndStatus(docIds, DocumentStatus.ACTIVE)
+                            .stream()
+                            .collect(Collectors.toMap(VaultDocument::getPublicId, Function.identity())));
+            Future<Map<String, User>> usersFuture = exec.submit(() -> loadUsersByPublicId(userIds));
+            activeDocs = await(docsFuture);
+            usersById = await(usersFuture);
+        }
 
         if (activeDocs.isEmpty()) {
             return NotificationFeed.empty();
         }
-
-        Set<String> userIds = new HashSet<>();
-        received.stream()
-                .filter(g -> activeDocs.containsKey(g.getDocumentId()))
-                .forEach(g -> userIds.add(g.getGrantedBy()));
-        sent.stream()
-                .filter(g -> activeDocs.containsKey(g.getDocumentId()))
-                .forEach(g -> userIds.add(g.getGranteeId()));
-
-        Map<String, User> usersById = loadUsersByPublicId(userIds);
 
         List<NotificationItem> allItems = new ArrayList<>();
         appendItems(allItems, received, NotificationKind.RECEIVED, activeDocs, usersById, seenAt);
@@ -152,6 +168,20 @@ public class NotificationService {
         }
         return userRepository.findByPublicIdIn(publicIds).stream()
                 .collect(Collectors.toMap(User::getPublicId, Function.identity(), (first, ignored) -> first));
+    }
+
+    private static <T> T await(Future<T> future) {
+        try {
+            return future.get();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while loading notifications", ex);
+        } catch (ExecutionException ex) {
+            if (ex.getCause() instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new IllegalStateException("Failed to load notifications", ex.getCause());
+        }
     }
 
     public enum NotificationKind {

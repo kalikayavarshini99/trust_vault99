@@ -14,6 +14,10 @@ import com.trustvault.vault.DocumentService.ViewResult;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -103,11 +107,23 @@ public class DocumentUiController {
         model.addAttribute("canManage", decision.canManage());
         model.addAttribute("viewOnly", !decision.canDownload());
         if (decision.canManage()) {
-            model.addAttribute("grants", sharingService.listGrants(actor, docId));
-            model.addAttribute("recentTrail", auditLedger
-                    .readForDocument(docId, PageRequest.of(0, 6))
-                    .map(LedgerEventSummary::from)
-                    .getContent());
+            try (ExecutorService exec = Executors.newVirtualThreadPerTaskExecutor()) {
+                Future<?> grantsFuture = exec.submit(() -> sharingService.listGrants(actor, docId));
+                Future<?> trailFuture = exec.submit(() -> auditLedger
+                        .readForDocument(docId, PageRequest.of(0, 6))
+                        .map(LedgerEventSummary::from)
+                        .getContent());
+                model.addAttribute("grants", grantsFuture.get());
+                model.addAttribute("recentTrail", trailFuture.get());
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while loading document details", ex);
+            } catch (ExecutionException ex) {
+                if (ex.getCause() instanceof RuntimeException runtime) {
+                    throw runtime;
+                }
+                throw new IllegalStateException("Failed to load document details", ex.getCause());
+            }
         }
         return "documents/detail";
     }

@@ -1,11 +1,13 @@
 package com.trustvault.config;
 
 import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import org.mongodb.spring.session.AbstractMongoSessionConverter;
 import org.mongodb.spring.session.JdkMongoSessionConverter;
 import org.mongodb.spring.session.MongoIndexedSessionRepository;
 import org.mongodb.spring.session.config.annotation.web.http.EnableMongoHttpSession;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.mongodb.autoconfigure.MongoClientSettingsBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.mongodb.MongoDatabaseFactory;
@@ -22,6 +24,14 @@ import org.springframework.session.web.http.DefaultCookieSerializer;
 @Configuration
 @EnableMongoHttpSession
 public class MongoConfig {
+
+    @Bean
+    public MongoClientSettingsBuilderCustomizer mongoPoolCustomizer() {
+        return builder -> builder.applyToConnectionPoolSettings(pool -> pool
+                .minSize(2)
+                .maxSize(20)
+                .maxConnectionIdleTime(5, TimeUnit.MINUTES));
+    }
 
     @Bean
     public MongoTransactionManager transactionManager(MongoDatabaseFactory dbFactory) {

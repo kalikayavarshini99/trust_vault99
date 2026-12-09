@@ -121,6 +121,12 @@ class SecurityHardeningAndHeadersTest {
                     .andExpect(header().string("Referrer-Policy", "no-referrer"))
                     .andExpect(header().string("Cache-Control", containsString("no-store")));
         }
+
+        for (String staticAsset : new String[] { "/css/vault.css", "/js/app.js" }) {
+            mockMvc.perform(get(staticAsset))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", containsString("max-age=3600")));
+        }
     }
 
     @Test

@@ -29,7 +29,13 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.header.writers.CacheControlHeadersWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -76,10 +82,14 @@ public class SecurityConfig {
                 if (loginPostMatcher.matches(request)) {
                     String email = VaultUserDetailsService.normalizeEmail(request.getParameter("email"));
                     String ip = LoginAuditHandlers.clientIp(request);
-                    if (loginThrottle.isBlocked(email, ip)) {
+                    LoginThrottle.ThrottleStatus status = loginThrottle.checkThrottle(email, ip);
+                    if (status.blocked()) {
                         loginAuditHandlers.onAuthenticationFailure(
                                 request, response, new LockedException("Invalid email or password"));
                         return;
+                    }
+                    if (!status.hasRecord()) {
+                        request.setAttribute(LoginThrottle.ATTR_NO_THROTTLE_RECORD, Boolean.TRUE);
                     }
                 }
                 filterChain.doFilter(request, response);
@@ -122,7 +132,18 @@ public class SecurityConfig {
                                 new LoginUrlAuthenticationEntryPoint("/login"),
                                 request -> !apiMatcher.matches(request)))
                 .headers(headers -> {
+                    RequestMatcher staticAssets = new OrRequestMatcher(
+                            PathPatternRequestMatcher.withDefaults().matcher("/css/**"),
+                            PathPatternRequestMatcher.withDefaults().matcher("/js/**"),
+                            PathPatternRequestMatcher.withDefaults().matcher("/images/**"));
                     headers
+                            .cacheControl(cache -> cache.disable())
+                            .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                    new NegatedRequestMatcher(staticAssets),
+                                    new CacheControlHeadersWriter()))
+                            .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                    staticAssets,
+                                    new StaticHeadersWriter("Cache-Control", "public, max-age=3600")))
                             .contentSecurityPolicy(csp -> csp.policyDirectives(CSP_POLICY))
                             .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                             .frameOptions(frame -> frame.deny());

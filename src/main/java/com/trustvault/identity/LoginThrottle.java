@@ -24,6 +24,7 @@ public class LoginThrottle {
 
     public static final int MAX_FAILURES = 5;
     public static final Duration WINDOW = Duration.ofMinutes(15);
+    public static final String ATTR_NO_THROTTLE_RECORD = "TV_NO_THROTTLE_RECORD";
 
     private final MongoTemplate mongoTemplate;
     private final Clock clock;
@@ -34,15 +35,25 @@ public class LoginThrottle {
     }
 
     public boolean isBlocked(String rawEmail, String ip) {
+        return checkThrottle(rawEmail, ip).blocked();
+    }
+
+    public ThrottleStatus checkThrottle(String rawEmail, String ip) {
         LoginThrottleEntry entry = mongoTemplate.findOne(keyQuery(rawEmail, ip), LoginThrottleEntry.class);
-        if (entry == null || entry.getAttempts() == null || entry.getAttempts().isEmpty()) {
-            return false;
+        if (entry == null) {
+            return new ThrottleStatus(false, false);
+        }
+        if (entry.getAttempts() == null || entry.getAttempts().isEmpty()) {
+            return new ThrottleStatus(false, true);
         }
         Instant cutoff = Instant.now(clock).minus(WINDOW);
         long activeFailures = entry.getAttempts().stream()
                 .filter(ts -> ts != null && ts.isAfter(cutoff))
                 .count();
-        return activeFailures >= MAX_FAILURES;
+        return new ThrottleStatus(activeFailures >= MAX_FAILURES, true);
+    }
+
+    public record ThrottleStatus(boolean blocked, boolean hasRecord) {
     }
 
     public synchronized void recordFailure(String rawEmail, String ip) {

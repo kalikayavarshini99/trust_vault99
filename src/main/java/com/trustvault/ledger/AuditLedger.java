@@ -220,13 +220,17 @@ public class AuditLedger {
     }
 
     private Page<LedgerEvent> pagedQuery(Criteria criteria, Pageable pageable) {
-        Query countQuery = Query.query(criteria);
-        long total = mongoTemplate.count(countQuery, LedgerEvent.class);
-
         Query pageQuery = Query.query(criteria)
                 .with(Sort.by(Sort.Direction.DESC, "seq"))
                 .with(pageable);
         List<LedgerEvent> rows = mongoTemplate.find(pageQuery, LedgerEvent.class);
+
+        long total;
+        if (pageable.getOffset() == 0 && rows.size() < pageable.getPageSize()) {
+            total = rows.size();
+        } else {
+            total = mongoTemplate.count(Query.query(criteria), LedgerEvent.class);
+        }
         return new PageImpl<>(rows, pageable, total);
     }
 

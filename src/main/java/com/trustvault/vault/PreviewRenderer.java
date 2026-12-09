@@ -40,7 +40,7 @@ import org.springframework.web.util.HtmlUtils;
 public class PreviewRenderer {
 
     public static final int MAX_PDF_PAGES = 10;
-    public static final float PDF_DPI = 96f;
+    public static final float PDF_DPI = 80f;
     public static final int MAX_IMAGE_DIMENSION = 6000;
     public static final int MAX_TEXT_BYTES = 200 * 1024;
 
