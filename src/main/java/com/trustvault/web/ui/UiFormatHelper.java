@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class UiFormatHelper {
 
     private static final DateTimeFormatter DISPLAY_FMT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneId.of("UTC"));
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'IST'").withZone(ZoneId.of("Asia/Kolkata"));
 
     public String bytes(long sizeBytes) {
         if (sizeBytes < 1024) {
@@ -26,8 +26,12 @@ public class UiFormatHelper {
         return String.format("%.2f MB", mb);
     }
 
-    public String utc(Instant instant) {
+    public String ist(Instant instant) {
         return instant == null ? "-" : DISPLAY_FMT.format(instant);
+    }
+
+    public String utc(Instant instant) {
+        return ist(instant);
     }
 
     public String shortMac(String mac) {

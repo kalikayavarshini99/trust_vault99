@@ -6,6 +6,9 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -21,6 +24,8 @@ import org.springframework.stereotype.Component;
 public class LedgerVerifier {
 
     private static final int BATCH_SIZE = 500;
+    private static final Pattern HEX_64 = Pattern.compile("^[0-9a-f]{64}$");
+    private static final Logger log = LoggerFactory.getLogger(LedgerVerifier.class);
 
     private final LedgerMac ledgerMac;
     private final LedgerCheckpointStore checkpointStore;
@@ -59,20 +64,39 @@ public class LedgerVerifier {
 
             for (LedgerEvent event : batch) {
                 if (event.getSeq() != expectedSeq) {
-                    return new LedgerVerificationResult(
-                            false, totalProcessed, expectedSeq - 1L, expectedSeq, lastMac,
+                    return fail(
+                            totalProcessed, expectedSeq - 1L, expectedSeq, lastMac,
                             "Chain broken at #" + expectedSeq + " (unexpected seq #" + event.getSeq() + ")",
                             checkedAt);
                 }
+                if (event.getAt() == null) {
+                    return fail(
+                            totalProcessed, expectedSeq - 1L, expectedSeq, lastMac,
+                            "Chain broken at #" + expectedSeq + " (missing timestamp)",
+                            checkedAt);
+                }
+                if (!isHex64(event.getPrevMac()) || !isHex64(event.getMac())) {
+                    return fail(
+                            totalProcessed, expectedSeq - 1L, expectedSeq, lastMac,
+                            "Chain broken at #" + expectedSeq + " (malformed MAC format)",
+                            checkedAt);
+                }
                 if (!expectedPrevMac.equals(event.getPrevMac())) {
-                    return new LedgerVerificationResult(
-                            false, totalProcessed, expectedSeq - 1L, expectedSeq, lastMac,
+                    return fail(
+                            totalProcessed, expectedSeq - 1L, expectedSeq, lastMac,
                             "Chain broken at #" + expectedSeq + " (prevMac mismatch)",
                             checkedAt);
                 }
+                if (expectedSeq == 0L && (event.getAction() != LedgerAction.USER_REGISTERED
+                        || !"genesis".equals(event.getDetail()))) {
+                    return fail(
+                            totalProcessed, expectedSeq - 1L, 0L, lastMac,
+                            "Chain broken at #0 (invalid genesis event)",
+                            checkedAt);
+                }
                 if (!ledgerMac.matches(event)) {
-                    return new LedgerVerificationResult(
-                            false, totalProcessed, expectedSeq - 1L, expectedSeq, lastMac,
+                    return fail(
+                            totalProcessed, expectedSeq - 1L, expectedSeq, lastMac,
                             "Chain broken at #" + expectedSeq + " (HMAC mismatch)",
                             checkedAt);
                 }
@@ -87,19 +111,29 @@ public class LedgerVerifier {
             }
         }
 
+        long totalCollectionCount = mongoTemplate.count(new Query(), LedgerEvent.class);
+        if (totalCollectionCount != totalProcessed) {
+            long brokenSeq = totalProcessed == 0L ? 0L : expectedSeq;
+            return fail(
+                    totalProcessed, expectedSeq - 1L, brokenSeq, lastMac,
+                    "Chain integrity compromised: collection has " + totalCollectionCount
+                            + " documents but verified sequence count is " + totalProcessed,
+                    checkedAt);
+        }
+
         if (totalProcessed == 0L) {
             if (requireCheckpoint) {
                 CheckpointSnapshot cpSnapshot = checkpointStore.readAuthoritative(mongoTemplate);
                 if (cpSnapshot.checkpoint() != null) {
-                    return new LedgerVerificationResult(
-                            false, 0L, -1L, 0L, null,
+                    return fail(
+                            0L, -1L, 0L, null,
                             "Tail truncation detected at #0 (checkpoint expects #"
                                     + cpSnapshot.checkpoint().getSeq() + ")",
                             checkedAt);
                 }
             }
-            return new LedgerVerificationResult(
-                    false, 0L, -1L, 0L, null,
+            return fail(
+                    0L, -1L, 0L, null,
                     "Ledger is empty (genesis event #0 missing)", checkedAt);
         }
 
@@ -107,20 +141,33 @@ public class LedgerVerifier {
         if (requireCheckpoint) {
             CheckpointSnapshot cpSnapshot = checkpointStore.readAuthoritative(mongoTemplate);
             if (cpSnapshot.error() != null) {
-                return new LedgerVerificationResult(
-                        false, totalProcessed, latestSeq, latestSeq, lastMac,
+                return fail(
+                        totalProcessed, latestSeq, latestSeq, lastMac,
                         cpSnapshot.error(), checkedAt);
             }
             LedgerCheckpoint cp = cpSnapshot.checkpoint();
             if (cp == null) {
-                return new LedgerVerificationResult(
-                        false, totalProcessed, latestSeq, latestSeq, lastMac,
+                return fail(
+                        totalProcessed, latestSeq, latestSeq, lastMac,
                         "Ledger checkpoint missing (expected anchor at #" + latestSeq + ")", checkedAt);
             }
             if (latestSeq < cp.getSeq()) {
-                return new LedgerVerificationResult(
-                        false, totalProcessed, latestSeq, latestSeq + 1L, lastMac,
+                return fail(
+                        totalProcessed, latestSeq, latestSeq + 1L, lastMac,
                         "Tail truncation detected after #" + latestSeq + " (checkpoint expects #" + cp.getSeq() + ")",
+                        checkedAt);
+            }
+            LedgerCheckpoint primary = cpSnapshot.primary();
+            if (primary == null) {
+                return fail(
+                        totalProcessed, latestSeq, latestSeq, lastMac,
+                        "Primary ledger checkpoint missing (expected anchor at #" + latestSeq + ")", checkedAt);
+            }
+            if (primary.getSeq() < latestSeq) {
+                return fail(
+                        totalProcessed, latestSeq, primary.getSeq() + 1L, lastMac,
+                        "Primary ledger checkpoint rollback/staleness detected (primary at #"
+                                + primary.getSeq() + ", ledger at #" + latestSeq + ")",
                         checkedAt);
             }
             LedgerEvent checkpointEvent = mongoTemplate.findOne(
@@ -130,8 +177,8 @@ public class LedgerVerifier {
                     || !MessageDigest.isEqual(
                             checkpointEvent.getMac().getBytes(StandardCharsets.UTF_8),
                             cp.getHeadMac().getBytes(StandardCharsets.UTF_8))) {
-                return new LedgerVerificationResult(
-                        false, totalProcessed, latestSeq, cp.getSeq(), lastMac,
+                return fail(
+                        totalProcessed, latestSeq, cp.getSeq(), lastMac,
                         "Chain broken at #" + cp.getSeq() + " (checkpoint MAC mismatch)",
                         checkedAt);
             }
@@ -140,5 +187,21 @@ public class LedgerVerifier {
         return new LedgerVerificationResult(
                 true, totalProcessed, latestSeq, null, lastMac,
                 "Verified through #" + latestSeq, checkedAt);
+    }
+
+    private static boolean isHex64(String value) {
+        return value != null && HEX_64.matcher(value).matches();
+    }
+
+    private static LedgerVerificationResult fail(
+            long totalEvents,
+            long latestSeq,
+            Long firstBrokenSeq,
+            String latestMac,
+            String summary,
+            Instant checkedAt) {
+        log.error("ALERT: Ledger integrity verification failed: {}", summary);
+        return new LedgerVerificationResult(
+                false, totalEvents, latestSeq, firstBrokenSeq, latestMac, summary, checkedAt);
     }
 }

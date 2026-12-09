@@ -12,6 +12,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -84,15 +85,7 @@ public class LedgerCheckpointStore {
         if (event == null) {
             return;
         }
-        Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
-        String sig = ledgerMac.computeCheckpointMac(event.getSeq(), event.getMac(), now);
-        LedgerCheckpoint candidate = new LedgerCheckpoint(
-                LedgerCheckpoint.PRIMARY_ID,
-                event.getSeq(),
-                event.getMac(),
-                now,
-                sig);
-
+        LedgerCheckpoint candidate = buildCandidate(event);
         List<String> errors = new ArrayList<>();
         try {
             upsertMonotonic(primaryMongoTemplate, candidate);
@@ -100,12 +93,51 @@ public class LedgerCheckpointStore {
             log.error("ALERT: Failed to persist primary ledger checkpoint at seq={}", event.getSeq(), ex);
             errors.add("primary checkpoint error: " + ex.getClass().getSimpleName());
         }
+        persistExternalStores(candidate, errors);
+        this.lastSyncError = errors.isEmpty() ? null : String.join("; ", errors);
+    }
 
+    /**
+     * Persists the primary DB checkpoint inside the caller's active MongoDB transaction so
+     * ledger event insertion and primary checkpoint advancement commit or roll back atomically.
+     */
+    public void anchorPrimaryInTransaction(MongoTemplate txTemplate, LedgerEvent event) {
+        if (event == null) {
+            return;
+        }
+        upsertMonotonic(txTemplate, buildCandidate(event));
+    }
+
+    /**
+     * Mirrors an already-committed event to configured independent external checkpoint stores.
+     */
+    public synchronized void recordExternal(LedgerEvent event) {
+        if (event == null || (externalMongoTemplate == null && externalFile == null)) {
+            return;
+        }
+        LedgerCheckpoint candidate = buildCandidate(event);
+        List<String> errors = new ArrayList<>();
+        persistExternalStores(candidate, errors);
+        this.lastSyncError = errors.isEmpty() ? null : String.join("; ", errors);
+    }
+
+    private LedgerCheckpoint buildCandidate(LedgerEvent event) {
+        Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
+        String sig = ledgerMac.computeCheckpointMac(event.getSeq(), event.getMac(), now);
+        return new LedgerCheckpoint(
+                LedgerCheckpoint.PRIMARY_ID,
+                event.getSeq(),
+                event.getMac(),
+                now,
+                sig);
+    }
+
+    private void persistExternalStores(LedgerCheckpoint candidate, List<String> errors) {
         if (externalMongoTemplate != null) {
             try {
                 upsertMonotonic(externalMongoTemplate, candidate);
             } catch (RuntimeException ex) {
-                log.error("ALERT: Failed to persist external Mongo ledger checkpoint at seq={}", event.getSeq(), ex);
+                log.error("ALERT: Failed to persist external Mongo ledger checkpoint at seq={}", candidate.getSeq(), ex);
                 errors.add("external mongo checkpoint error: " + ex.getClass().getSimpleName());
             }
         }
@@ -114,12 +146,10 @@ public class LedgerCheckpointStore {
             try {
                 writeMonotonicFile(candidate);
             } catch (IOException ex) {
-                log.error("ALERT: Failed to persist external file ledger checkpoint at seq={}", event.getSeq(), ex);
+                log.error("ALERT: Failed to persist external file ledger checkpoint at seq={}", candidate.getSeq(), ex);
                 errors.add("external file checkpoint error: " + ex.getClass().getSimpleName());
             }
         }
-
-        this.lastSyncError = errors.isEmpty() ? null : String.join("; ", errors);
     }
 
     public synchronized void seedIfAbsent(LedgerEvent latestVerified) {
@@ -166,23 +196,36 @@ public class LedgerCheckpointStore {
         }
 
         if (!readErrors.isEmpty()) {
-            return new CheckpointSnapshot(null, String.join("; ", readErrors));
+            return new CheckpointSnapshot(null, primary, String.join("; ", readErrors));
         }
 
         if (lastSyncError != null) {
-            return new CheckpointSnapshot(null, "Checkpoint sync failure: " + lastSyncError);
+            return new CheckpointSnapshot(null, primary, "Checkpoint sync failure: " + lastSyncError);
         }
 
         LedgerCheckpoint highest = null;
         for (LedgerCheckpoint cp : observed) {
             if (!ledgerMac.matchesCheckpoint(cp)) {
-                return new CheckpointSnapshot(null, "Checkpoint HMAC invalid (tampered checkpoint)");
+                return new CheckpointSnapshot(null, primary, "Checkpoint HMAC invalid (tampered checkpoint)");
+            }
+            for (LedgerCheckpoint other : observed) {
+                if (cp != other && cp.getSeq() == other.getSeq()) {
+                    String aMac = cp.getHeadMac();
+                    String bMac = other.getHeadMac();
+                    if (aMac == null || bMac == null
+                            || !MessageDigest.isEqual(
+                                    aMac.getBytes(StandardCharsets.UTF_8),
+                                    bMac.getBytes(StandardCharsets.UTF_8))) {
+                        return new CheckpointSnapshot(null, primary,
+                                "Checkpoint fork detected at #" + cp.getSeq() + " (headMac mismatch across stores)");
+                    }
+                }
             }
             if (highest == null || cp.getSeq() > highest.getSeq()) {
                 highest = cp;
             }
         }
-        return new CheckpointSnapshot(highest, null);
+        return new CheckpointSnapshot(highest, primary, null);
     }
 
     private static void upsertMonotonic(MongoTemplate template, LedgerCheckpoint candidate) {
@@ -254,6 +297,9 @@ public class LedgerCheckpointStore {
                 parts[3]);
     }
 
-    public record CheckpointSnapshot(LedgerCheckpoint checkpoint, String error) {
+    public record CheckpointSnapshot(
+            LedgerCheckpoint checkpoint,
+            LedgerCheckpoint primary,
+            String error) {
     }
 }

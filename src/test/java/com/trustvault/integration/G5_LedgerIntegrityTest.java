@@ -352,6 +352,72 @@ class G5_LedgerIntegrityTest {
     }
 
     @Test
+    void T16d_rogueNegativeSeqEventAndCheckpointRollbackAndForkAreDetected() {
+        LedgerEvent e1 = auditLedger.append(new LedgerEntry("usr_a", "a@example.com", LedgerAction.UPLOAD,
+                "doc_r", "rogue.txt", null, "upload", LedgerOutcome.ALLOWED, "127.0.0.1"));
+        LedgerEvent e2 = auditLedger.append(new LedgerEntry("usr_a", "a@example.com", LedgerAction.VIEW,
+                "doc_r", "rogue.txt", null, "view", LedgerOutcome.ALLOWED, "127.0.0.1"));
+
+        assertThat(auditLedger.verify().valid()).isTrue();
+
+        // 1. Rogue negative-seq event injected directly into ledger_events
+        LedgerEvent rogue = new LedgerEvent(
+                -1L, Instant.now(), "usr_rogue", "rogue@example.com",
+                LedgerAction.VIEW, "doc_r", "rogue.txt", null,
+                "injected", LedgerOutcome.ALLOWED, "127.0.0.1",
+                LedgerMac.GENESIS_PREV_MAC, "a".repeat(64));
+        mongoTemplate.insert(rogue);
+        LedgerVerificationResult withRogue = auditLedger.verify();
+        assertThat(withRogue.valid()).isFalse();
+        assertThat(withRogue.summary()).contains("Chain integrity compromised");
+
+        mongoTemplate.remove(Query.query(Criteria.where("seq").is(-1L)), LedgerEvent.class);
+        assertThat(auditLedger.verify().valid()).isTrue();
+
+        // 2. Primary checkpoint rolled back from #2 to #1 even with valid HMAC
+        Instant rollbackAt = Instant.now();
+        String validRollbackSig = ledgerMac.computeCheckpointMac(e1.getSeq(), e1.getMac(), rollbackAt);
+        mongoTemplate.remove(new Query(), LedgerCheckpoint.class);
+        mongoTemplate.insert(new LedgerCheckpoint(
+                LedgerCheckpoint.PRIMARY_ID, e1.getSeq(), e1.getMac(), rollbackAt, validRollbackSig));
+
+        LedgerVerificationResult rolledBack = auditLedger.verify();
+        assertThat(rolledBack.valid()).isFalse();
+        assertThat(rolledBack.summary()).contains("Primary ledger checkpoint rollback/staleness detected");
+
+        // 3. Split-brain fork across primary and external checkpoint stores at seq #2
+        Instant cpAt = Instant.now();
+        String primarySig = ledgerMac.computeCheckpointMac(e2.getSeq(), e2.getMac(), cpAt);
+        mongoTemplate.remove(new Query(), LedgerCheckpoint.class);
+        mongoTemplate.insert(new LedgerCheckpoint(
+                LedgerCheckpoint.PRIMARY_ID, e2.getSeq(), e2.getMac(), cpAt, primarySig));
+
+        VaultProperties forkProps = new VaultProperties();
+        java.io.File tmpFork = null;
+        try {
+            tmpFork = java.io.File.createTempFile("tv-fork-cp-", ".dat");
+            forkProps.getLedgerCheckpoint().setFilePath(tmpFork.getAbsolutePath());
+            String forkedHeadMac = "b".repeat(64);
+            String forkedSig = ledgerMac.computeCheckpointMac(e2.getSeq(), forkedHeadMac, cpAt);
+            java.nio.file.Files.writeString(
+                    tmpFork.toPath(),
+                    e2.getSeq() + "|" + forkedHeadMac + "|" + cpAt.toEpochMilli() + "|" + forkedSig + "\n");
+
+            LedgerCheckpointStore forkStore = new LedgerCheckpointStore(mongoTemplate, ledgerMac, forkProps, clock);
+            LedgerVerifier forkVerifier = new LedgerVerifier(ledgerMac, forkStore, clock);
+            LedgerVerificationResult forkResult = forkVerifier.verify(mongoTemplate);
+            assertThat(forkResult.valid()).isFalse();
+            assertThat(forkResult.summary()).contains("Checkpoint fork detected at #2");
+        } catch (java.io.IOException ex) {
+            throw new RuntimeException(ex);
+        } finally {
+            if (tmpFork != null) {
+                tmpFork.delete();
+            }
+        }
+    }
+
+    @Test
     void T17_fiftyParallelAppendsProduceContiguousSeq1Through50AndVerify() throws Exception {
         int threads = 50;
         ExecutorService pool = Executors.newFixedThreadPool(16);

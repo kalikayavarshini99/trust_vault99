@@ -11,6 +11,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.TransientDataAccessException;
+import org.springframework.dao.UncategorizedDataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -98,7 +99,7 @@ public class AuditLedger {
                 }
             });
             if (committedHolder[0] != null) {
-                checkpointStore.recordCommitted(committedHolder[0]);
+                checkpointStore.recordExternal(committedHolder[0]);
             }
             return result;
         } finally {
@@ -109,8 +110,8 @@ public class AuditLedger {
     public LedgerEvent append(LedgerEntry entry) {
         appendLock.lock();
         try {
-            LedgerEvent saved = withRetry(() -> insertNextEvent(entry));
-            checkpointStore.recordCommitted(saved);
+            LedgerEvent saved = withRetry(() -> requiresNewTx.execute(status -> insertNextEvent(entry)));
+            checkpointStore.recordExternal(saved);
             return saved;
         } finally {
             appendLock.unlock();
@@ -127,7 +128,7 @@ public class AuditLedger {
         appendLock.lock();
         try {
             LedgerEvent saved = withRetry(() -> requiresNewTx.execute(status -> insertNextEvent(entry)));
-            checkpointStore.recordCommitted(saved);
+            checkpointStore.recordExternal(saved);
             return saved;
         } finally {
             appendLock.unlock();
@@ -216,7 +217,9 @@ public class AuditLedger {
                 prevMac,
                 mac);
 
-        return mongoTemplate.insert(event);
+        LedgerEvent saved = mongoTemplate.insert(event);
+        checkpointStore.anchorPrimaryInTransaction(mongoTemplate, saved);
+        return saved;
     }
 
     private Page<LedgerEvent> pagedQuery(Criteria criteria, Pageable pageable) {
@@ -239,7 +242,10 @@ public class AuditLedger {
         for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
             try {
                 return work.get();
-            } catch (DuplicateKeyException | TransientDataAccessException | MongoException ex) {
+            } catch (DuplicateKeyException | TransientDataAccessException | MongoException | UncategorizedDataAccessException ex) {
+                if (ex instanceof UncategorizedDataAccessException && !hasRetryableMongoCause(ex)) {
+                    throw ex;
+                }
                 lastError = ex;
                 if (attempt < MAX_RETRIES) {
                     try {
@@ -252,5 +258,19 @@ public class AuditLedger {
             }
         }
         throw lastError;
+    }
+
+    private static boolean hasRetryableMongoCause(Throwable error) {
+        Throwable cur = error;
+        while (cur != null) {
+            if (cur instanceof MongoException mongoEx
+                    && (mongoEx.hasErrorLabel(MongoException.TRANSIENT_TRANSACTION_ERROR_LABEL)
+                            || mongoEx.getCode() == 112
+                            || mongoEx.getCode() == 11000)) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
     }
 }

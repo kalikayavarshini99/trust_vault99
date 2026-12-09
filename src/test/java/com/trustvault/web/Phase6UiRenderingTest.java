@@ -119,7 +119,11 @@ class Phase6UiRenderingTest {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Sample illustration")))
-                .andExpect(content().string(containsString("Create an account")));
+                .andExpect(content().string(containsString("Create an account")))
+                .andExpect(content().string(containsString("/images/trustvault-icon.svg")));
+        mockMvc.perform(get("/images/trustvault-icon.svg")).andExpect(status().isOk());
+        mockMvc.perform(get("/images/trustvault-icon-32.png")).andExpect(status().isOk());
+        mockMvc.perform(get("/images/trustvault-icon-192.png")).andExpect(status().isOk());
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
@@ -173,7 +177,9 @@ class Phase6UiRenderingTest {
                 .andExpect(content().string(containsString("Access permissions")))
                 .andExpect(content().string(containsString("Document trail")));
         mockMvc.perform(get("/d/" + docId + "/trail").with(user(alice))).andExpect(status().isOk());
-        mockMvc.perform(get("/activity").with(user(alice))).andExpect(status().isOk());
+        mockMvc.perform(get("/activity").with(user(alice)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(" IST")));
 
         // Bob (VIEW grantee) pages (sees RECEIVED notification)
         mockMvc.perform(get("/").with(user(bob)))
