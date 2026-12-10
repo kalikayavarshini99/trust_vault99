@@ -29,16 +29,14 @@ h1, h2, h3, .brand {
 .auth-shell {
     min-height: 100vh;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 32px 20px;
+    padding: 20px 16px;
 }
 
 .auth-card {
     width: 100%;
-    max-width: 440px;
-    margin: 0 auto;
-    padding: 32px;
+    max-width: 450px;
+    margin: auto;
+    padding: 24px 28px;
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
     background: var(--canvas);
@@ -66,14 +64,14 @@ h1, h2, h3, .brand {
 
 .tagline {
     color: var(--muted);
-    margin: 8px 0 20px;
+    margin: 6px 0 14px;
     font-size: 13px;
 }
 
 h1 {
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 700;
-    margin: 0 0 18px;
+    margin: 0 0 14px;
     color: var(--heading);
     letter-spacing: -0.015em;
 }
@@ -81,7 +79,7 @@ h1 {
 .auth-form {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
 }
 
 .field {
@@ -157,6 +155,15 @@ input:focus-visible, button:focus-visible, a:focus-visible {
     border-left-color: var(--deny);
     color: var(--deny);
     background: #FDF2F2;
+    margin-bottom: 12px;
+}
+
+.alert-action {
+    display: inline-block;
+    margin-top: 6px;
+    color: var(--accent-strong);
+    font-weight: 600;
+    text-decoration: underline;
 }
 
 .field-error {
@@ -230,23 +237,27 @@ input:focus-visible, button:focus-visible, a:focus-visible {
 }
 
 .password-rules {
-    margin: 4px 0 0;
-    padding: 10px 12px;
+    margin: 2px 0 0;
+    padding: 8px 10px;
     list-style: none;
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
     background: var(--wash);
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    font-size: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 10px;
+    font-size: 11.5px;
     color: var(--ink);
 }
 
 .password-rules li {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+}
+
+.password-rules li[data-rule="length"] {
+    grid-column: 1 / -1;
 }
 
 .password-rules [data-rule-state] {
@@ -268,10 +279,14 @@ input:focus-visible, button:focus-visible, a:focus-visible {
 
 @media (max-width: 560px) {
     .auth-shell {
-        padding: 18px 14px;
+        padding: 16px 12px;
     }
 
     .auth-card {
-        padding: 24px 18px;
+        padding: 20px 16px;
+    }
+
+    .password-rules {
+        grid-template-columns: 1fr;
     }
 }
