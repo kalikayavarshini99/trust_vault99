@@ -2,6 +2,57 @@
     "use strict";
 
     document.addEventListener("DOMContentLoaded", function () {
+        // Silently refresh CSRF token when an auth page was idle or refocused before submitting
+        var csrfForms = document.querySelectorAll("form[data-csrf-refresh]");
+        csrfForms.forEach(function (form) {
+            var csrfLoadedAt = Date.now();
+            var refreshCsrfToken = function () {
+                return fetch("/api/csrf", {
+                    method: "GET",
+                    credentials: "same-origin",
+                    headers: { "Accept": "application/json" }
+                })
+                    .then(function (res) { return res.ok ? res.json() : null; })
+                    .then(function (data) {
+                        if (data && data.token) {
+                            var input = form.querySelector('input[name="_csrf"]');
+                            if (input) {
+                                input.value = data.token;
+                            }
+                            csrfLoadedAt = Date.now();
+                        }
+                    })
+                    .catch(function () {
+                        // Ignore transient errors; normal form submit still runs server validation
+                    });
+            };
+
+            document.addEventListener("visibilitychange", function () {
+                if (document.visibilityState === "visible" && Date.now() - csrfLoadedAt > 300000) {
+                    refreshCsrfToken();
+                }
+            });
+
+            window.addEventListener("focus", function () {
+                if (Date.now() - csrfLoadedAt > 300000) {
+                    refreshCsrfToken();
+                }
+            });
+
+            form.addEventListener("submit", function (event) {
+                if (form.getAttribute("data-csrf-submitting") === "true") {
+                    return;
+                }
+                if (Date.now() - csrfLoadedAt > 300000) {
+                    event.preventDefault();
+                    refreshCsrfToken().finally(function () {
+                        form.setAttribute("data-csrf-submitting", "true");
+                        form.submit();
+                    });
+                }
+            });
+        });
+
         // Password visibility toggle (eye icon on registration and login)
         var passwordToggles = document.querySelectorAll("[data-password-toggle]");
         passwordToggles.forEach(function (toggleBtn) {

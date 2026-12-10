@@ -4,52 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign in · TrustVault</title>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg}">
-    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png}">
-    <link rel="apple-touch-icon" sizes="192x192" th:href="@{/images/trustvault-icon-192.png}">
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg(v='20261210b')}">
+    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png(v='20261210b')}">
+    <link rel="apple-touch-icon" sizes="192x192" th:href="@{/images/trustvault-icon-192.png(v='20261210b')}">
     <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/space-grotesk-700.woff2}" crossorigin>
     <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-400.woff2}" crossorigin>
     <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-600.woff2}" crossorigin>
-    <link rel="stylesheet" th:href="@{/css/tokens.css}">
-    <link rel="stylesheet" th:href="@{/css/auth.css}">
-    <script defer th:src="@{/js/app.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/tokens.css(v='20261210b')}">
+    <link rel="stylesheet" th:href="@{/css/auth.css(v='20261210b')}">
+    <script defer th:src="@{/js/app.js(v='20261210b')}"></script>
 </head>
 <body>
-<main class="auth-page-shell">
-    <aside class="auth-identity" aria-label="TrustVault security platform overview">
-        <a class="brand" th:href="@{/}">
-            <img class="brand-icon" th:src="@{/images/trustvault-icon.svg}" alt="" width="30" height="30">
-            <span>TrustVault</span>
-        </a>
-        <span class="auth-eyebrow">SERVER-ENFORCED DOCUMENT VAULT</span>
-        <h2 class="auth-panel-title">Your documents. Your rules. Your proof.</h2>
-        <p class="auth-panel-copy">
-            Authenticate into your private workspace where every access grant is evaluated live on the server and every security event is cryptographically chained.
-        </p>
-        <ul class="auth-guarantees">
-            <li>
-                <span class="guarantee-code">GATEKEEPER</span>
-                <span class="guarantee-text">Zero permission caching; MongoDB checked on every request.</span>
-            </li>
-            <li>
-                <span class="guarantee-code">REVOCATION</span>
-                <span class="guarantee-text">Revoked recipients are denied on the very next HTTP request.</span>
-            </li>
-            <li>
-                <span class="guarantee-code">VIEW / FILE</span>
-                <span class="guarantee-text">VIEW grantees receive watermarked previews, never original bytes.</span>
-            </li>
-            <li>
-                <span class="guarantee-code">AUDIT MAC</span>
-                <span class="guarantee-text">Append-only HMAC-SHA256 ledger records every security action.</span>
-            </li>
-        </ul>
-        <div class="auth-panel-foot">Server-side Spring Sessions · GridFS Private Vault · CSRF Enforced</div>
-    </aside>
-
+<main class="auth-shell">
     <section class="auth-card" aria-label="Sign in form">
         <a class="brand" th:href="@{/}">
-            <img class="brand-icon" th:src="@{/images/trustvault-icon.svg}" alt="" width="28" height="28">
+            <img class="brand-icon" th:src="@{/images/trustvault-icon.svg(v='20261210b')}" alt="" width="30" height="30">
             <span>TrustVault</span>
         </a>
         <p class="tagline">Share a file. Take it back. Prove who opened it.</p>
@@ -58,7 +27,7 @@
         <div class="alert alert-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
         <div class="alert" th:if="${infoMessage}" th:text="${infoMessage}"></div>
 
-        <form th:action="@{/login}" method="post" class="auth-form">
+        <form th:action="@{/login}" method="post" class="auth-form" data-csrf-refresh>
             <div class="field">
                 <label for="email">Email</label>
                 <input id="email" name="email" type="email" autocomplete="email" required>

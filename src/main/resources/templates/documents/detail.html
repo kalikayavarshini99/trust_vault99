@@ -117,7 +117,7 @@
                                       th:classappend="${ev.outcome.name() == 'ALLOWED'} ? ' badge-allowed' : ' badge-denied'"
                                       th:text="${ev.outcome}">ALLOWED</span>
                             </div>
-                            <div class="muted" th:text="${ev.actorEmail} + ' · ' + ${@fmt.utc(ev.at)}">actor</div>
+                            <div class="muted"><span th:text="${ev.actorEmail}">actor</span> · <span class="mono" th:text="${@fmt.utc(ev.at)}">time</span></div>
                         </li>
                     </ul>
                 </article>

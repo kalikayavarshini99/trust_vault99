@@ -10,7 +10,7 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, .brand-mark, .hero-title {
+h1, h2, h3, .brand-mark, .hero-title, .header-actions {
     font-family: var(--font-display);
 }
 
@@ -36,15 +36,15 @@ h1, h2, h3, .brand-mark, .hero-title {
     align-items: center;
     gap: 10px;
     text-decoration: none;
-    color: var(--ink);
+    color: var(--heading);
     font-weight: 700;
-    font-size: 19px;
+    font-size: 20px;
     letter-spacing: -0.01em;
 }
 
 .brand-icon {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     display: block;
     flex-shrink: 0;
 }
@@ -75,7 +75,7 @@ h1, h2, h3, .brand-mark, .hero-title {
     border-radius: 999px;
     border: 1px solid var(--line);
     background: var(--wash);
-    color: var(--blue-strong);
+    color: var(--accent-strong);
     font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 500;
@@ -89,14 +89,14 @@ h1, h2, h3, .brand-mark, .hero-title {
     line-height: 1.08;
     font-weight: 700;
     letter-spacing: -0.025em;
-    color: var(--ink);
+    color: var(--heading);
 }
 
 .hero-copy {
     margin: 0 0 28px;
     font-size: 17px;
     line-height: 1.65;
-    color: var(--ink-2);
+    color: var(--muted);
     max-width: 520px;
 }
 
@@ -113,7 +113,7 @@ h1, h2, h3, .brand-mark, .hero-title {
     gap: 8px 18px;
     font-family: var(--font-mono);
     font-size: 12px;
-    color: var(--muted);
+    color: var(--ink-2);
 }
 
 .btn {
@@ -128,7 +128,11 @@ h1, h2, h3, .brand-mark, .hero-title {
     text-decoration: none;
     border: 1px solid transparent;
     cursor: pointer;
-    transition: background-color 0.14s ease, border-color 0.14s ease;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.header-actions .btn {
+    font-family: var(--font-display);
 }
 
 .btn-sm {
@@ -137,27 +141,27 @@ h1, h2, h3, .brand-mark, .hero-title {
 }
 
 .btn:focus-visible, a:focus-visible {
-    outline: 3px solid rgba(31, 87, 214, 0.4);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
 }
 
 .btn-navy {
-    background: var(--blue);
+    background: var(--accent);
     color: #FFFFFF;
 }
 
 .btn-navy:hover {
-    background: var(--blue-strong);
+    background: var(--accent-strong);
 }
 
 .btn-outline {
     background: var(--canvas);
-    color: var(--ink);
+    color: var(--ink-2);
     border-color: var(--line);
 }
 
 .btn-outline:hover {
-    border-color: var(--blue);
+    border-color: var(--accent);
     background: var(--wash);
 }
 
@@ -167,6 +171,7 @@ h1, h2, h3, .brand-mark, .hero-title {
     border-radius: var(--radius-card);
     padding: 26px 28px;
     box-shadow: var(--shadow-subtle);
+    font-family: var(--font-body);
 }
 
 .sample-card-head {
@@ -179,16 +184,16 @@ h1, h2, h3, .brand-mark, .hero-title {
 
 .sample-card h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
-    color: var(--ink);
+    color: var(--heading);
 }
 
 .sample-tag {
     font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 500;
-    color: var(--blue-strong);
+    color: var(--accent-strong);
     background: var(--wash);
     border: 1px solid var(--line);
     padding: 3px 9px;
@@ -235,7 +240,7 @@ h1, h2, h3, .brand-mark, .hero-title {
     height: 11px;
     margin-top: 5px;
     border-radius: 50%;
-    border: 2px solid var(--blue);
+    border: 2px solid var(--accent);
     background: var(--canvas);
 }
 
@@ -263,7 +268,7 @@ h1, h2, h3, .brand-mark, .hero-title {
     font-family: var(--font-mono);
     font-size: 12px;
     font-weight: 500;
-    color: var(--ink);
+    color: var(--accent-strong);
 }
 
 .sample-follows {
@@ -288,6 +293,7 @@ h1, h2, h3, .brand-mark, .hero-title {
     border-radius: var(--radius-card);
     padding: 18px;
     box-shadow: var(--shadow-subtle);
+    font-family: var(--font-body);
 }
 
 .pillar-code {
@@ -295,7 +301,7 @@ h1, h2, h3, .brand-mark, .hero-title {
     font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 500;
-    color: var(--blue-strong);
+    color: var(--accent-strong);
     background: var(--wash);
     padding: 2px 7px;
     border-radius: 6px;
@@ -306,7 +312,7 @@ h1, h2, h3, .brand-mark, .hero-title {
     margin: 0 0 6px;
     font-size: 15px;
     font-weight: 600;
-    color: var(--ink);
+    color: var(--heading);
 }
 
 .pillar p {

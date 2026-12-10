@@ -115,14 +115,18 @@ class Phase6UiRenderingTest {
 
     @Test
     void allPagesRenderCleanlyForAnonymousAliceBobMalloryAndRoot() throws Exception {
-        // Anonymous landing, login, signup
+        // Anonymous landing, login, signup (normal centered card, zero G-case labels on public/signup pages)
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Your documents. Your rules. Your proof.")))
                 .andExpect(content().string(containsString("Sample illustration")))
                 .andExpect(content().string(containsString("Create an account")))
                 .andExpect(content().string(containsString("/css/tokens.css")))
-                .andExpect(content().string(containsString("/images/trustvault-icon.svg")));
+                .andExpect(content().string(containsString("/images/trustvault-icon.svg")))
+                .andExpect(content().string(not(containsString("G1"))))
+                .andExpect(content().string(not(containsString("G3"))))
+                .andExpect(content().string(not(containsString("G4"))))
+                .andExpect(content().string(not(containsString("G5"))));
         mockMvc.perform(get("/images/trustvault-icon.svg")).andExpect(status().isOk());
         mockMvc.perform(get("/images/trustvault-icon-32.png")).andExpect(status().isOk());
         mockMvc.perform(get("/images/trustvault-icon-192.png")).andExpect(status().isOk());
@@ -132,13 +136,22 @@ class Phase6UiRenderingTest {
         mockMvc.perform(get("/fonts/ibm-plex-mono-400.woff2")).andExpect(status().isOk());
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("auth-page-shell")))
+                .andExpect(content().string(containsString("auth-shell")))
+                .andExpect(content().string(not(containsString("auth-page-shell"))))
+                .andExpect(content().string(containsString("data-csrf-refresh")))
                 .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
                 .andExpect(content().string(containsString("10–128 characters")))
                 .andExpect(content().string(containsString("/js/app.js")));
         mockMvc.perform(get("/signup"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("auth-page-shell")))
+                .andExpect(content().string(containsString("auth-shell")))
+                .andExpect(content().string(not(containsString("auth-page-shell"))))
+                .andExpect(content().string(not(containsString("G1"))))
+                .andExpect(content().string(not(containsString("G2"))))
+                .andExpect(content().string(not(containsString("G3"))))
+                .andExpect(content().string(not(containsString("G4"))))
+                .andExpect(content().string(not(containsString("G5"))))
+                .andExpect(content().string(containsString("data-csrf-refresh")))
                 .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
                 .andExpect(content().string(containsString("data-password-rules=\"signup-rules\"")))
                 .andExpect(content().string(containsString("/js/app.js")));

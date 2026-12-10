@@ -88,7 +88,7 @@
                 <strong th:text="${dashboard.adminLedgerStatus.summary}">Verified through #0</strong>
                 <span class="muted">Head MAC:</span>
                 <code class="mono" th:text="${@fmt.shortMac(dashboard.adminLedgerStatus.headMac)}">abcd…1234</code>
-                <span class="muted">Checked: <span th:text="${@fmt.utc(dashboard.adminLedgerStatus.checkedAt)}">-</span></span>
+                <span class="muted">Checked: <span class="mono" th:text="${@fmt.utc(dashboard.adminLedgerStatus.checkedAt)}">-</span></span>
             </div>
         </article>
 
@@ -115,7 +115,7 @@
                     </thead>
                     <tbody>
                     <tr th:each="ev : ${dashboard.recentActivity}">
-                        <td class="tabular" th:text="${@fmt.utc(ev.at)}">time</td>
+                        <td class="mono tabular" th:text="${@fmt.utc(ev.at)}">time</td>
                         <td th:text="${ev.actorEmail}">actor</td>
                         <td><span class="badge badge-action" th:text="${ev.action}">ACTION</span></td>
                         <td th:text="${ev.documentName != null ? ev.documentName : '-'}">doc</td>

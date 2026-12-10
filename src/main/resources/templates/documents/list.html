@@ -38,7 +38,7 @@
                         <span class="badge badge-action"
                               th:text="${(grantCounts.get(doc.publicId) != null ? grantCounts.get(doc.publicId) : 0) + ' active'}">0 active</span>
                     </td>
-                    <td class="tabular" th:text="${@fmt.utc(doc.createdAt)}">time</td>
+                    <td class="mono tabular" th:text="${@fmt.utc(doc.createdAt)}">time</td>
                     <td>
                         <div class="actions-inline">
                             <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}(id=${doc.publicId})}">Open</a>

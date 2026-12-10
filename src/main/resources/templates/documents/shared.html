@@ -38,7 +38,7 @@
                               th:classappend="${item.level.name() == 'DOWNLOAD'} ? ' badge-download' : ' badge-view'"
                               th:text="${item.level}">VIEW</span>
                     </td>
-                    <td class="tabular" th:text="${@fmt.utc(item.grantedAt)}">time</td>
+                    <td class="mono tabular" th:text="${@fmt.utc(item.grantedAt)}">time</td>
                     <td>
                         <div class="actions-inline">
                             <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}(id=${item.documentId})}">Preview</a>

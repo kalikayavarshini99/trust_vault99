@@ -41,7 +41,7 @@
                 <tbody>
                 <tr th:each="ev : ${eventsPage.content}">
                     <td class="mono tabular" th:text="'#' + ${ev.seq}">#0</td>
-                    <td class="tabular" th:text="${@fmt.utc(ev.at)}">time</td>
+                    <td class="mono tabular" th:text="${@fmt.utc(ev.at)}">time</td>
                     <td th:text="${ev.actorEmail}">actor</td>
                     <td><span class="badge badge-action" th:text="${ev.action}">ACTION</span></td>
                     <td th:text="${ev.documentName != null ? ev.documentName : '-'}">doc</td>

@@ -4,19 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TrustVault · Your documents. Your rules. Your proof.</title>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg}">
-    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png}">
-    <link rel="apple-touch-icon" sizes="192x192" th:href="@{/images/trustvault-icon-192.png}">
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg(v='20261210b')}">
+    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png(v='20261210b')}">
+    <link rel="apple-touch-icon" sizes="192x192" th:href="@{/images/trustvault-icon-192.png(v='20261210b')}">
     <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/space-grotesk-700.woff2}" crossorigin>
     <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-400.woff2}" crossorigin>
     <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-600.woff2}" crossorigin>
-    <link rel="stylesheet" th:href="@{/css/tokens.css}">
-    <link rel="stylesheet" th:href="@{/css/landing.css}">
+    <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/ibm-plex-mono-400.woff2}" crossorigin>
+    <link rel="stylesheet" th:href="@{/css/tokens.css(v='20261210b')}">
+    <link rel="stylesheet" th:href="@{/css/landing.css(v='20261210b')}">
 </head>
 <body>
 <header class="landing-header">
     <a class="brand-mark" th:href="@{/}">
-        <img class="brand-icon" th:src="@{/images/trustvault-icon.svg}" alt="" width="30" height="30">
+        <img class="brand-icon" th:src="@{/images/trustvault-icon.svg(v='20261210b')}" alt="" width="32" height="32">
         <span>TrustVault</span>
     </a>
     <nav class="header-actions" aria-label="Account links">
@@ -114,22 +115,22 @@
 
     <section class="pillars" aria-label="Security guarantees">
         <div class="pillar">
-            <span class="pillar-code">G1 · G2</span>
+            <span class="pillar-code">GATEKEEPER</span>
             <h3>Checked on the server, every time</h3>
             <p>Live MongoDB Gatekeeper evaluation on every UI and API request; revocations apply immediately.</p>
         </div>
         <div class="pillar">
-            <span class="pillar-code">G3</span>
+            <span class="pillar-code">VIEW / FILE</span>
             <h3>View or download, per person</h3>
             <p>VIEW grantees receive watermarked server previews only — never original downloadable file bytes.</p>
         </div>
         <div class="pillar">
-            <span class="pillar-code">G4</span>
+            <span class="pillar-code">OWNER CONTROL</span>
             <h3>Owner-only sharing control</h3>
             <p>Only the document owner or explicitly authorized administrators may share, revoke, or delete.</p>
         </div>
         <div class="pillar">
-            <span class="pillar-code">G5</span>
+            <span class="pillar-code">AUDIT LEDGER</span>
             <h3>Tamper-evident audit ledger</h3>
             <p>Append-only HMAC-SHA256 chained events with monotonic checkpoints detect silent modification.</p>
         </div>

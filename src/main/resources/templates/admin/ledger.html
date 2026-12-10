@@ -36,10 +36,10 @@
                           th:classappend="${verification.valid} ? ' badge-allowed' : ' badge-denied'"
                           th:text="${verification.valid} ? 'VERIFIED' : 'BROKEN'">VERIFIED</span>
                     <strong th:text="${verification.summary}">Verified through #0</strong>
-                    <span class="tabular muted">Total events: <span th:text="${verification.totalEvents}">1</span></span>
-                    <span class="tabular muted">Latest seq: <span th:text="${verification.latestSeq}">0</span></span>
+                    <span class="tabular muted">Total events: <span class="mono" th:text="${verification.totalEvents}">1</span></span>
+                    <span class="tabular muted">Latest seq: <span class="mono" th:text="${verification.latestSeq}">0</span></span>
                     <span class="muted">Head MAC: <code class="mono" th:text="${@fmt.shortMac(verification.headMac)}">abcd…1234</code></span>
-                    <span class="muted">Checked: <span th:text="${@fmt.utc(verification.checkedAt)}">-</span></span>
+                    <span class="muted">Checked: <span class="mono" th:text="${@fmt.utc(verification.checkedAt)}">-</span></span>
                 </div>
             </div>
         </article>
@@ -79,7 +79,7 @@
                     <tbody>
                     <tr th:each="ev : ${eventsPage.content}">
                         <td class="mono tabular" th:text="'#' + ${ev.seq}">#0</td>
-                        <td class="tabular" th:text="${@fmt.utc(ev.at)}">time</td>
+                        <td class="mono tabular" th:text="${@fmt.utc(ev.at)}">time</td>
                         <td th:text="${ev.actorEmail}">actor</td>
                         <td><span class="badge badge-action" th:text="${ev.action}">ACTION</span></td>
                         <td th:text="${ev.documentName != null ? ev.documentName : '-'}">-</td>

@@ -4,52 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Create an account · TrustVault</title>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg}">
-    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png}">
-    <link rel="apple-touch-icon" sizes="192x192" th:href="@{/images/trustvault-icon-192.png}">
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg(v='20261210b')}">
+    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png(v='20261210b')}">
+    <link rel="apple-touch-icon" sizes="192x192" th:href="@{/images/trustvault-icon-192.png(v='20261210b')}">
     <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/space-grotesk-700.woff2}" crossorigin>
     <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-400.woff2}" crossorigin>
     <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-600.woff2}" crossorigin>
-    <link rel="stylesheet" th:href="@{/css/tokens.css}">
-    <link rel="stylesheet" th:href="@{/css/auth.css}">
-    <script defer th:src="@{/js/app.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/tokens.css(v='20261210b')}">
+    <link rel="stylesheet" th:href="@{/css/auth.css(v='20261210b')}">
+    <script defer th:src="@{/js/app.js(v='20261210b')}"></script>
 </head>
 <body>
-<main class="auth-page-shell">
-    <aside class="auth-identity" aria-label="TrustVault security architecture">
-        <a class="brand" th:href="@{/}">
-            <img class="brand-icon" th:src="@{/images/trustvault-icon.svg}" alt="" width="30" height="30">
-            <span>TrustVault</span>
-        </a>
-        <span class="auth-eyebrow">CONFIDENTIAL SHARING · ZERO PUBLIC LINKS</span>
-        <h2 class="auth-panel-title">Control every document from upload to revocation.</h2>
-        <p class="auth-panel-copy">
-            Every account starts with least-privilege permissions, BCrypt-hashed credentials, and an immutable registration entry in the verification ledger.
-        </p>
-        <ul class="auth-guarantees">
-            <li>
-                <span class="guarantee-code">PRIVATE ID</span>
-                <span class="guarantee-text">128-bit random public identifiers; internal ObjectIds stay hidden.</span>
-            </li>
-            <li>
-                <span class="guarantee-code">MAGIC BYTES</span>
-                <span class="guarantee-text">Apache Tika inspects every file upload before storage in GridFS.</span>
-            </li>
-            <li>
-                <span class="guarantee-code">WATERMARK</span>
-                <span class="guarantee-text">VIEW previews carry viewer email, timestamp, and VIEW ONLY stamps.</span>
-            </li>
-            <li>
-                <span class="guarantee-code">LEDGER</span>
-                <span class="guarantee-text">Every registration, login, view, download, share, and denial is logged.</span>
-            </li>
-        </ul>
-        <div class="auth-panel-foot">Password minimum: 10+ chars · BCrypt-12 · Server-side session rotation</div>
-    </aside>
-
+<main class="auth-shell">
     <section class="auth-card" aria-label="Create an account form">
         <a class="brand" th:href="@{/}">
-            <img class="brand-icon" th:src="@{/images/trustvault-icon.svg}" alt="" width="28" height="28">
+            <img class="brand-icon" th:src="@{/images/trustvault-icon.svg(v='20261210b')}" alt="" width="30" height="30">
             <span>TrustVault</span>
         </a>
         <p class="tagline">Share a file. Take it back. Prove who opened it.</p>
@@ -57,7 +26,7 @@
 
         <div class="alert alert-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
 
-        <form th:action="@{/signup}" th:object="${signupRequest}" method="post" class="auth-form">
+        <form th:action="@{/signup}" th:object="${signupRequest}" method="post" class="auth-form" data-csrf-refresh>
             <div class="field">
                 <label for="displayName">Display name</label>
                 <input id="displayName" th:field="*{displayName}" type="text" autocomplete="name" required>

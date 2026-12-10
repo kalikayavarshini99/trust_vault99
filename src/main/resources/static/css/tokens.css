@@ -69,22 +69,26 @@
     --font-body: "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-    /* White vault, blue ink system tokens */
+    /* White vault, warm light-orange typography & accent tokens aligned with the orange padlock logo */
     --canvas: #FFFFFF;
-    --surface: #F7F9FD;
+    --surface: #FFF9F5;
     --surface-raised: #FFFFFF;
-    --ink: #0B2A55;
-    --ink-2: #3F5A87;
-    --muted: #5A6E94;
-    --blue: #1F57D6;
-    --blue-strong: #143F9E;
-    --wash: #EDF2FD;
-    --line: #D8E1F0;
+    --heading: #F26419;
+    --ink: #3D2920;
+    --ink-2: #C2410C;
+    --muted: #7C5C4C;
+    --orange-light: #FF7A33;
+    --accent: #F26419;
+    --accent-strong: #D94E14;
+    --blue: var(--accent);
+    --blue-strong: var(--accent-strong);
+    --wash: #FFF2E8;
+    --line: #F3DCCB;
     --ok: #0E7A55;
     --deny: #B3261E;
     --warn: #8A5A00;
-    --accent: #EB5415;
+    --focus-ring: rgba(242, 100, 25, 0.36);
     --radius-card: 10px;
     --radius-control: 8px;
-    --shadow-subtle: 0 1px 1px rgba(11, 42, 85, 0.04);
+    --shadow-subtle: 0 1px 1px rgba(61, 41, 32, 0.05);
 }

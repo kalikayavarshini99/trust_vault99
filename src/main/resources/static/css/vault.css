@@ -14,18 +14,22 @@ h1, h2, h3, .wordmark, .page-title, .card-title, .nav-link {
     font-family: var(--font-display);
 }
 
+h1, h2, h3, .wordmark, .page-title, .card-title {
+    color: var(--heading);
+}
+
 a {
-    color: var(--blue);
+    color: var(--accent-strong);
     text-decoration: none;
 }
 
 a:hover {
-    color: var(--blue-strong);
+    color: var(--heading);
     text-decoration: underline;
 }
 
 :focus-visible {
-    outline: 3px solid rgba(31, 87, 214, 0.4);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
 }
 
@@ -36,8 +40,7 @@ a:hover {
     }
 }
 
-.mono,
-td.tabular {
+.mono {
     font-family: var(--font-mono);
     font-size: 12px;
 }
@@ -76,7 +79,7 @@ td.tabular {
     gap: 10px;
     font-size: 18px;
     font-weight: 700;
-    color: var(--ink);
+    color: var(--heading);
     text-decoration: none;
     letter-spacing: -0.01em;
 }
@@ -137,7 +140,7 @@ td.tabular {
     padding: 10px 12px;
     border-radius: var(--radius-control);
     border-left: 3px solid transparent;
-    color: var(--ink-2);
+    color: var(--ink);
     font-size: 14px;
     font-weight: 500;
     text-decoration: none;
@@ -146,15 +149,15 @@ td.tabular {
 
 .nav-link:hover {
     background: var(--wash);
-    color: var(--ink);
+    color: var(--accent-strong);
     text-decoration: none;
 }
 
 .nav-link.is-active {
     background: var(--wash);
-    color: var(--blue-strong);
+    color: var(--accent-strong);
     font-weight: 600;
-    border-left-color: var(--blue-strong);
+    border-left-color: var(--accent);
 }
 
 .nav-link-split {
@@ -204,9 +207,9 @@ td.tabular {
 
 .page-title {
     margin: 0;
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 700;
-    color: var(--ink);
+    color: var(--heading);
     letter-spacing: -0.01em;
     white-space: nowrap;
     overflow: hidden;
@@ -416,7 +419,7 @@ td.tabular {
     margin: 0;
     font-size: 16px;
     font-weight: 600;
-    color: var(--ink);
+    color: var(--heading);
     letter-spacing: -0.01em;
 }
 
@@ -450,7 +453,7 @@ td.tabular {
 }
 
 .kpi-card {
-    border-top: 3px solid var(--blue);
+    border-top: 3px solid var(--accent);
 }
 
 .kpi-value {
@@ -458,7 +461,7 @@ td.tabular {
     font-size: 28px;
     font-weight: 700;
     line-height: 1.2;
-    color: var(--ink);
+    color: var(--heading);
     font-variant-numeric: tabular-nums;
     margin-bottom: 4px;
 }
@@ -528,24 +531,24 @@ tbody tr:last-child td {
 }
 
 .badge-owner {
-    background: var(--ink);
+    background: var(--ink-2);
     color: #FFFFFF;
 }
 
 .badge-download {
-    background: var(--blue);
+    background: var(--accent);
     color: #FFFFFF;
 }
 
 .badge-view {
     background: var(--canvas);
-    color: var(--blue);
-    border-color: var(--blue);
+    color: var(--accent-strong);
+    border-color: var(--accent);
 }
 
 .badge-action {
     background: var(--wash);
-    color: var(--blue-strong);
+    color: var(--accent-strong);
     font-family: var(--font-mono);
 }
 

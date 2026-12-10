@@ -27,10 +27,17 @@ public class MongoConfig {
 
     @Bean
     public MongoClientSettingsBuilderCustomizer mongoPoolCustomizer() {
-        return builder -> builder.applyToConnectionPoolSettings(pool -> pool
-                .minSize(2)
-                .maxSize(20)
-                .maxConnectionIdleTime(5, TimeUnit.MINUTES));
+        return builder -> builder
+                .applyToConnectionPoolSettings(pool -> pool
+                        .minSize(0)
+                        .maxSize(20)
+                        .maxConnectionIdleTime(2, TimeUnit.MINUTES)
+                        .maxConnectionLifeTime(15, TimeUnit.MINUTES))
+                .applyToSocketSettings(socket -> socket
+                        .connectTimeout(10, TimeUnit.SECONDS)
+                        .readTimeout(30, TimeUnit.SECONDS))
+                .applyToClusterSettings(cluster -> cluster
+                        .serverSelectionTimeout(15, TimeUnit.SECONDS));
     }
 
     @Bean
