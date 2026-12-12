@@ -142,19 +142,23 @@ class Phase6UiRenderingTest {
                 .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
                 .andExpect(content().string(containsString("10–128 characters")))
                 .andExpect(content().string(containsString("/js/app.js")));
-        mockMvc.perform(get("/signup"))
+        MvcResult signupRes = mockMvc.perform(get("/signup"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("auth-shell")))
                 .andExpect(content().string(not(containsString("auth-page-shell"))))
-                .andExpect(content().string(not(containsString("G1"))))
-                .andExpect(content().string(not(containsString("G2"))))
-                .andExpect(content().string(not(containsString("G3"))))
-                .andExpect(content().string(not(containsString("G4"))))
-                .andExpect(content().string(not(containsString("G5"))))
                 .andExpect(content().string(containsString("data-csrf-refresh")))
                 .andExpect(content().string(containsString("data-password-toggle=\"password\"")))
                 .andExpect(content().string(containsString("data-password-rules=\"signup-rules\"")))
-                .andExpect(content().string(containsString("/js/app.js")));
+                .andExpect(content().string(containsString("/js/app.js")))
+                .andReturn();
+        String signupWithoutCsrf = signupRes.getResponse().getContentAsString()
+                .replaceAll("name=\"_csrf\"\\s+value=\"[^\"]+\"", "name=\"_csrf\" value=\"\"");
+        assertThat(signupWithoutCsrf)
+                .doesNotContain("G1")
+                .doesNotContain("G2")
+                .doesNotContain("G3")
+                .doesNotContain("G4")
+                .doesNotContain("G5");
 
         // Alice uploads and shares VIEW with Bob
         MockMultipartFile file = new MockMultipartFile(
