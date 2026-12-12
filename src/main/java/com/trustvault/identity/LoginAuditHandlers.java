@@ -7,7 +7,11 @@ import com.trustvault.ledger.LedgerOutcome;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.LockedException;
@@ -19,8 +23,8 @@ import org.springframework.security.web.authentication.logout.LogoutSuccessHandl
 import org.springframework.stereotype.Component;
 
 /**
- * Form-login and logout handlers that enforce login throttling and write exactly one
- * LOGIN_SUCCESS, LOGIN_FAILURE, or LOGOUT ledger event (never ApplicationEvent listeners).
+ * Form-login and logout handlers that enforce login throttling, stage MFA challenges when
+ * TOTP is enabled, record bounded login history, and write single audit ledger events.
  */
 @Component
 public class LoginAuditHandlers extends SavedRequestAwareAuthenticationSuccessHandler
@@ -30,10 +34,21 @@ public class LoginAuditHandlers extends SavedRequestAwareAuthenticationSuccessHa
 
     private final LoginThrottle loginThrottle;
     private final AuditLedger auditLedger;
+    private final UserRepository userRepository;
+    private final LoginHistoryRepository loginHistoryRepository;
+    private final Clock clock;
 
-    public LoginAuditHandlers(LoginThrottle loginThrottle, AuditLedger auditLedger) {
+    public LoginAuditHandlers(
+            LoginThrottle loginThrottle,
+            AuditLedger auditLedger,
+            UserRepository userRepository,
+            LoginHistoryRepository loginHistoryRepository,
+            Clock clock) {
         this.loginThrottle = loginThrottle;
         this.auditLedger = auditLedger;
+        this.userRepository = userRepository;
+        this.loginHistoryRepository = loginHistoryRepository;
+        this.clock = clock;
         setDefaultTargetUrl("/");
     }
 
@@ -44,9 +59,49 @@ public class LoginAuditHandlers extends SavedRequestAwareAuthenticationSuccessHa
             Authentication authentication) throws IOException, ServletException {
         if (authentication.getPrincipal() instanceof VaultPrincipal principal) {
             String ip = clientIp(request);
+            String ua = TotpService.sanitizeUserAgent(request.getHeader("User-Agent"));
+            Instant now = Instant.now(clock);
+
             if (!Boolean.TRUE.equals(request.getAttribute(LoginThrottle.ATTR_NO_THROTTLE_RECORD))) {
                 loginThrottle.reset(principal.email(), ip);
             }
+
+            HttpSession session = request.getSession(true);
+            session.setAttribute(SessionManagementService.ATTR_LOGIN_IP, ip);
+            session.setAttribute(SessionManagementService.ATTR_LOGIN_UA, ua);
+            session.setAttribute(SessionManagementService.ATTR_LOGIN_AT, now);
+
+            User freshUser = userRepository.findByPublicId(principal.publicId()).orElse(null);
+            if (freshUser != null && freshUser.isTotpEnabled()) {
+                session.setAttribute(MfaEnforcementFilter.SESSION_MFA_PENDING, Boolean.TRUE);
+                loginHistoryRepository.insert(new LoginHistoryEntry(
+                        principal.publicId(),
+                        principal.email(),
+                        "MFA_CHALLENGE",
+                        "password_verified_awaiting_2fa",
+                        ip,
+                        ua,
+                        now,
+                        now.plus(Duration.ofDays(90))));
+                log.info("Password verified; 2FA challenge required for actor={} ip={}", principal.publicId(), ip);
+                response.sendRedirect("/login/2fa");
+                return;
+            }
+
+            session.removeAttribute(MfaEnforcementFilter.SESSION_MFA_PENDING);
+            if (freshUser != null) {
+                freshUser.recordLastLoginAt(now);
+                userRepository.save(freshUser);
+            }
+            loginHistoryRepository.insert(new LoginHistoryEntry(
+                    principal.publicId(),
+                    principal.email(),
+                    "SUCCESS",
+                    "form_login",
+                    ip,
+                    ua,
+                    now,
+                    now.plus(Duration.ofDays(90))));
             auditLedger.append(new LedgerEntry(
                     principal.publicId(),
                     principal.email(),
@@ -69,8 +124,21 @@ public class LoginAuditHandlers extends SavedRequestAwareAuthenticationSuccessHa
             AuthenticationException exception) throws IOException {
         String email = VaultUserDetailsService.normalizeEmail(request.getParameter("email"));
         String ip = clientIp(request);
+        String ua = TotpService.sanitizeUserAgent(request.getHeader("User-Agent"));
+        Instant now = Instant.now(clock);
+
         loginThrottle.recordFailure(email, ip);
         String reason = exception instanceof LockedException ? "throttled" : "bad_credentials";
+        userRepository.findByEmail(email).ifPresent(user ->
+                loginHistoryRepository.insert(new LoginHistoryEntry(
+                        user.getPublicId(),
+                        email,
+                        "FAILURE",
+                        reason,
+                        ip,
+                        ua,
+                        now,
+                        now.plus(Duration.ofDays(90)))));
         auditLedger.append(new LedgerEntry(
                 null,
                 email,

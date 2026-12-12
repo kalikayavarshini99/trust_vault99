@@ -60,6 +60,11 @@ class StrangerSweepTest {
             new SweepRoute(HttpMethod.GET, "/d/{docId}"),
             new SweepRoute(HttpMethod.GET, "/d/{docId}/download"),
             new SweepRoute(HttpMethod.GET, "/d/{docId}/trail"),
+            new SweepRoute(HttpMethod.POST, "/d/{docId}/rename"),
+            new SweepRoute(HttpMethod.POST, "/d/{docId}/star"),
+            new SweepRoute(HttpMethod.POST, "/d/{docId}/trash"),
+            new SweepRoute(HttpMethod.POST, "/d/{docId}/restore"),
+            new SweepRoute(HttpMethod.POST, "/d/{docId}/purge"),
             new SweepRoute(HttpMethod.POST, "/d/{docId}/grants"),
             new SweepRoute(HttpMethod.POST, "/d/{docId}/grants/{userId}/revoke"),
             new SweepRoute(HttpMethod.POST, "/d/{docId}/delete"),
@@ -67,6 +72,12 @@ class StrangerSweepTest {
             new SweepRoute(HttpMethod.GET, "/api/documents/{docId}/view"),
             new SweepRoute(HttpMethod.GET, "/api/documents/{docId}/download"),
             new SweepRoute(HttpMethod.GET, "/api/documents/{docId}/events"),
+            new SweepRoute(HttpMethod.POST, "/api/documents/{docId}/rename"),
+            new SweepRoute(HttpMethod.POST, "/api/documents/{docId}/star"),
+            new SweepRoute(HttpMethod.DELETE, "/api/documents/{docId}/star"),
+            new SweepRoute(HttpMethod.POST, "/api/documents/{docId}/trash"),
+            new SweepRoute(HttpMethod.POST, "/api/documents/{docId}/restore"),
+            new SweepRoute(HttpMethod.DELETE, "/api/documents/{docId}/purge"),
             new SweepRoute(HttpMethod.GET, "/api/documents/{docId}/grants"),
             new SweepRoute(HttpMethod.POST, "/api/documents/{docId}/grants"),
             new SweepRoute(HttpMethod.DELETE, "/api/documents/{docId}/grants/{userId}"),
@@ -166,8 +177,15 @@ class StrangerSweepTest {
                             .content("""
                                     {"email":"%s","level":"VIEW"}
                                     """.formatted(mallory.email()));
+                } else if (path.startsWith("/api/") && path.endsWith("/rename")) {
+                    req.contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"fileName":"renamed.txt"}
+                                    """);
                 } else if (path.endsWith("/grants")) {
                     req.param("email", mallory.email()).param("level", "VIEW");
+                } else if (path.endsWith("/rename")) {
+                    req.param("fileName", "renamed.txt");
                 }
             } else if (route.method() == HttpMethod.DELETE) {
                 req = delete(path).with(csrf());

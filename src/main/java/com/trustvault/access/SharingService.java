@@ -248,4 +248,20 @@ public class SharingService {
     public long countAllActiveGrants() {
         return grantRepository.countByStatus(GrantStatus.ACTIVE);
     }
+
+    public void revokeAllInvolvingAccount(String userPublicId) {
+        Instant now = Instant.now(clock);
+        List<AccessGrant> received = grantRepository
+                .findByGranteeIdAndStatusOrderByGrantedAtDesc(userPublicId, GrantStatus.ACTIVE);
+        for (AccessGrant g : received) {
+            g.revoke(userPublicId, now);
+            grantRepository.save(g);
+        }
+        List<AccessGrant> granted = grantRepository
+                .findByGrantedByAndStatusOrderByGrantedAtDesc(userPublicId, GrantStatus.ACTIVE);
+        for (AccessGrant g : granted) {
+            g.revoke(userPublicId, now);
+            grantRepository.save(g);
+        }
+    }
 }

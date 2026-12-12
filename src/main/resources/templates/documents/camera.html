@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Camera / Scan')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="card" data-camera-root>
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Capture document photo</h2>
+                <p class="muted">Captures a PNG image through your browser camera and uploads it using TrustVault's private Tika-verified pipeline.</p>
+            </div>
+            <a class="btn btn-secondary btn-sm" th:href="@{/upload}">Upload from device instead</a>
+        </div>
+
+        <div class="flash" data-camera-status hidden role="status"></div>
+
+        <div class="camera-stage">
+            <div class="field">
+                <label for="camera-filename">Document name (optional)</label>
+                <input id="camera-filename" type="text" maxlength="80" placeholder="e.g. signed-agreement" data-camera-filename>
+            </div>
+
+            <div class="actions-inline">
+                <button type="button" class="btn btn-primary" data-camera-start>Start camera</button>
+                <button type="button" class="btn btn-primary" data-camera-capture hidden>Capture photo</button>
+                <button type="button" class="btn btn-secondary" data-camera-retake hidden>Retake</button>
+                <a class="btn btn-secondary" th:href="@{/documents}">Cancel</a>
+            </div>
+
+            <video class="camera-video" data-camera-video autoplay playsinline muted hidden></video>
+            <canvas data-camera-canvas hidden></canvas>
+            <img class="camera-preview" data-camera-preview alt="Captured document preview" hidden>
+
+            <form th:action="@{/upload}" method="post" enctype="multipart/form-data" class="form-stack" data-camera-form hidden>
+                <input type="file" name="file" accept="image/png,image/jpeg" data-camera-file hidden>
+                <button type="submit" class="btn btn-primary">Confirm &amp; store privately</button>
+            </form>
+        </div>
+    </section>
+</div>
+</body>
+</html>

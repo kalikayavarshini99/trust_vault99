@@ -18,7 +18,7 @@ TrustVault is a security-first confidential document-sharing and tamper-evident 
 ## Technology Stack
 - **Backend:** Java 21, Spring Boot `4.1.3` (`spring-boot-starter-webmvc`), Spring Security `7.1.3`, Thymeleaf, Bean Validation
 - **Database & Sessions:** MongoDB (GridFS bucket `vault`, `MongoTransactionManager`), `org.mongodb:mongodb-spring-session:4.0.0` (`JdkMongoSessionConverter`)
-- **File Inspection & Previews:** Apache Tika `4.2.0` (`tika-core`), Apache PDFBox `3.0.8`
+- **File Inspection & Previews:** Apache Tika `4.2.0` (`tika-core`), Apache PDFBox `3.0.8`, Nayuki QR (`io.nayuki:qrcodegen:1.8.0`)
 - **Testing:** JUnit 5, MockMvc, Flapdoodle Embedded MongoDB `4.33.0` (`spring4x` single-node replica set `rs0`), ArchUnit `1.5.1`, Java `HttpClient` (`LiveAttackSuiteIT`)
 - **Frontend:** Server-rendered Thymeleaf (`th:text` only), self-hosted CSS3 (`vault.css`, `landing.css`, `auth.css`), vanilla JS (`app.js`)
 
@@ -62,14 +62,14 @@ trustvault/
     ├── main/java/com/trustvault/
     │   ├── TrustVaultApplication.java
     │   ├── config/        (MongoConfig, SecurityConfig, VaultProperties, WebConfig)
-    │   ├── identity/      (User, UserRepository, SignupService, AccountSettingsService, VaultPrincipal, VaultUserDetailsService, LoginThrottle, LoginAuditHandlers)
-    │   ├── vault/         (VaultDocument, DocumentRepository, DocumentService, DashboardService, FileStore, UploadInspector, PreviewRenderer)
+    │   ├── identity/      (User, UserRepository, SignupService, AccountSettingsService, TotpService, SecretCipher, SessionManagementService, MfaEnforcementFilter, LoginHistoryEntry, VaultPrincipal, VaultUserDetailsService, LoginThrottle, LoginAuditHandlers)
+    │   ├── vault/         (VaultDocument, DocumentRepository, DocumentService, StarredDocument, StarredRepository, StarredService, DashboardService, FileStore, UploadInspector, PreviewRenderer)
     │   ├── access/        (AccessGrant, GrantRepository, SharingService, NotificationService, Gatekeeper, Capability, Decision, GrantLevel, GrantStatus)
     │   ├── ledger/        (LedgerEvent, LedgerAction, LedgerOutcome, LedgerEntry, AuditLedger, LedgerMac, LedgerCheckpoint, LedgerCheckpointStore, LedgerIndexes, LedgerVerifier, LedgerVerificationResult)
-    │   ├── migration/     (Migration, MigrationRecord, MigrationRunner, V001_Indexes .. V006_LoginThrottleIndexes)
+    │   ├── migration/     (Migration, MigrationRecord, MigrationRunner, V001_Indexes .. V008_SecurityAndVaultEnhancements)
     │   ├── web/
-    │   │   ├── ui/        (AuthController, DocumentUiController, ActivityAndLedgerUiController, NotificationUiController, AccountSettingsController, UiFormatHelper, UiModelAdvice)
-    │   │   ├── api/       (HealthController, CsrfApiController, DocumentApiController, LedgerApiController)
+    │   │   ├── ui/        (AuthController, MfaController, DocumentUiController, ActivityAndLedgerUiController, NotificationUiController, AccountSettingsController, UiFormatHelper, UiModelAdvice)
+    │   │   ├── api/       (HealthController, CsrfApiController, AccountApiController, DocumentApiController, LedgerApiController)
     │   │   └── error/     (GlobalExceptionHandler)
     │   └── common/        (dto/, exception/, util/)
     ├── main/resources/
@@ -79,11 +79,11 @@ trustvault/
     └── test/java/com/trustvault/
         ├── architecture/  (ArchitectureTest)
         ├── config/        (VaultPropertiesValidationTest)
-        ├── identity/      (AuthAndSessionSecurityTest)
+        ├── identity/      (AuthAndSessionSecurityTest, TwoFactorAndAccountSecurityTest)
         ├── migration/     (MigrationRunnerTest)
         ├── vault/         (UploadInspectorTest, PreviewRendererTest)
         ├── web/           (HealthAndSecurityBaselineTest, Phase6UiRenderingTest)
-        └── integration/   (G1..G5 tests, SecurityHardeningAndHeadersTest, StrangerSweepTest, LiveAttackSuiteIT)
+        └── integration/   (G1..G5 tests, PersonalVaultStarTrashRenameTest, SecurityHardeningAndHeadersTest, StrangerSweepTest, LiveAttackSuiteIT)
 ```
 
 ---
@@ -130,8 +130,10 @@ mac = HMAC-SHA256(TV_LEDGER_KEY, canonical(seq | atMillis | actorId | actorEmail
    - `SPRING_PROFILES_ACTIVE=dev` (or `prod` in production)
    - `MONGODB_URI` — MongoDB connection string (separate DBs for `dev` and `prod`)
    - `TV_LEDGER_KEY` — Base64-encoded secret >= 32 bytes (`openssl rand -base64 32`)
+   - `TV_TOTP_ENCRYPTION_KEY` — Dedicated Base64-encoded 32-byte AES-256-GCM key for TOTP secrets at rest (if omitted in `prod`, derives a domain-separated HKDF subkey from `TV_LEDGER_KEY` with a startup warning)
    - `TV_ADMIN_EMAIL` — initial `ADMIN` email seeded by `V002_SeedAdmin`
    - `TV_ADMIN_PASSWORD` — initial `ADMIN` password (min 10 chars)
+   - `TV_TRASH_RETENTION_DAYS` — soft-delete retention window in days before automatic permanent purge (default `30`)
 
 Run locally (`dev` profile):
 ```bash
@@ -213,12 +215,23 @@ curl -s -b cookies.txt "$BASE/api/admin/ledger/verify"
 ### API Route Summary
 - `GET /healthz` — Public liveness probe (`{"status":"ok"}`)
 - `GET /api/csrf` — Fetch CSRF header/parameter/token
-- `POST /signup`, `POST /login`, `POST /logout` — Account lifecycle
-- `GET /api/documents`, `POST /api/documents`, `GET /api/documents/{docId}`, `DELETE /api/documents/{docId}` — Owned docs, upload, metadata, soft-delete
+- `POST /signup`, `POST /login`, `POST /logout`, `POST /api/auth/2fa/verify` — Account authentication and second-factor TOTP/recovery challenge
+- `GET /api/account/profile`, `POST /api/account/profile`, `POST /api/account/photo`, `POST /api/account/password`, `POST /api/account/privacy` — Profile, avatar, password, privacy toggles
+- `POST /api/account/2fa/setup`, `POST /api/account/2fa/confirm`, `POST /api/account/2fa/recovery-codes`, `POST /api/account/2fa/disable` — Encrypted TOTP 2FA setup and recovery codes
+- `GET /api/account/sessions`, `DELETE /api/account/sessions/{handle}`, `POST /api/account/sessions/revoke-all`, `GET /api/account/login-history`, `POST /api/account/delete` — Active session management, login history, re-authenticated deletion
+- `GET /api/documents`, `POST /api/documents`, `GET /api/documents/starred`, `GET /api/documents/trash` — Owned docs, upload, Starred, Trash
+- `GET /api/documents/{docId}`, `POST /api/documents/{docId}/rename`, `POST /api/documents/{docId}/star`, `DELETE /api/documents/{docId}/star`, `POST /api/documents/{docId}/trash`, `POST /api/documents/{docId}/restore`, `DELETE /api/documents/{docId}/purge`, `DELETE /api/documents/{docId}` — Metadata, rename, personal star, Trash soft-delete/restore/purge, hard delete
 - `GET /api/documents/{docId}/view`, `GET /api/documents/{docId}/download` — Preview JSON vs original stream
 - `GET /api/documents/{docId}/grants`, `POST /api/documents/{docId}/grants`, `DELETE /api/documents/{docId}/grants/{userId}` — Sharing & immediate revocation
 - `GET /api/documents/{docId}/events` — Scoped document trail (`MANAGE`)
 - `GET /api/admin/ledger`, `GET /api/admin/ledger/verify` — Full ledger & HMAC verification (`ADMIN`)
+
+---
+
+## Two-Factor Authentication, Sessions & Personal Vault
+- **TOTP 2FA (`TotpService`, `SecretCipher`, `MfaEnforcementFilter`):** RFC 6238 `HMAC-SHA1` (`30s` steps, `±1` step tolerance) with monotonic `totpLastUsedStep` replay defense, server-side PNG QR rendering (`io.nayuki:qrcodegen`), `AES-256-GCM` encryption at rest, 8 `BCrypt(12)` single-use recovery codes, 5-attempt/15-min lockout, and `MfaEnforcementFilter` blocking all protected UI/API routes while `TV_MFA_PENDING` is set.
+- **Sessions & Profile:** `SessionManagementService` lists active MongoDB Spring Sessions via `FindByIndexNameSessionRepository` using SHA-256 opaque `ses_...` handles, supports single-session and all-device revocation, stores `PNG`/`JPEG` avatars sanitized (`<= 2 MB`, `<= 2048 px`, metadata-stripped) in GridFS, and requires password + 2FA for self-deletion.
+- **Personal Vault (`Rename`, `Starred`, `Trash`, `Camera`):** `StarredService` tracks per-user stars verified against live active grants/ownership; `DocumentService.moveToTrash` revokes active shares while keeping GridFS bytes until `TV_TRASH_RETENTION_DAYS` expiry (`30` days default) or permanent deletion; `restoreFromTrash` never restores prior grants; `/camera` captures PNG scans via browser `getUserMedia` and uploads directly through `UploadInspector`.
 
 ---
 

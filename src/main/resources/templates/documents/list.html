@@ -1,55 +1,108 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('My documents')}"></head>
+<head th:replace="~{fragments/layout :: head('My files')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
-    <section class="card">
-        <div class="card-header">
-            <h2 class="card-title">Owned documents</h2>
-            <a class="btn btn-primary" th:href="@{/upload}">Upload document</a>
-        </div>
+    <section class="form-stack">
+        <div class="flash" th:if="${vaultSuccess}" th:text="${vaultSuccess}"></div>
+        <div class="flash" th:if="${shareSuccess}" th:text="${shareSuccess}"></div>
+        <div class="flash flash-error" th:if="${shareError}" th:text="${shareError}"></div>
 
-        <div class="empty-state" th:if="${#lists.isEmpty(documents)}">
-            <p>You have not uploaded any confidential documents yet.</p>
-            <a class="btn btn-primary" th:href="@{/upload}">Upload your first document</a>
-        </div>
+        <article class="card">
+            <div class="card-header">
+                <h2 class="card-title">Personal vault files</h2>
+                <div class="actions-inline">
+                    <a class="btn btn-primary btn-sm" th:href="@{/upload}">Upload from device</a>
+                    <a class="btn btn-secondary btn-sm" th:href="@{/camera}">Camera / Scan</a>
+                </div>
+            </div>
 
-        <div class="table-wrap" th:if="${!#lists.isEmpty(documents)}">
-            <table>
-                <thead>
-                <tr>
-                    <th>Document name</th>
-                    <th>Type</th>
-                    <th>Size</th>
-                    <th>Shared with</th>
-                    <th>Uploaded</th>
-                    <th>Actions</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:each="doc : ${documents}">
-                    <td>
-                        <a th:href="@{/d/{id}(id=${doc.publicId})}" th:text="${doc.fileName}">file.pdf</a>
-                        <div class="mono muted" th:text="${doc.publicId}">doc_...</div>
-                    </td>
-                    <td th:text="${doc.contentType}">application/pdf</td>
-                    <td class="tabular" th:text="${@fmt.bytes(doc.sizeBytes)}">0 B</td>
-                    <td class="tabular">
-                        <span class="badge badge-action"
-                              th:text="${(grantCounts.get(doc.publicId) != null ? grantCounts.get(doc.publicId) : 0) + ' active'}">0 active</span>
-                    </td>
-                    <td class="mono tabular" th:text="${@fmt.utc(doc.createdAt)}">time</td>
-                    <td>
-                        <div class="actions-inline">
-                            <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}(id=${doc.publicId})}">Open</a>
-                            <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}/download(id=${doc.publicId})}">Download</a>
-                            <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}/trail(id=${doc.publicId})}">Trail</a>
-                        </div>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
+            <form th:action="@{/documents}" method="get" class="form-row">
+                <div class="field">
+                    <label for="docs-search">Search by file name</label>
+                    <input id="docs-search" name="q" type="text" th:value="${searchQuery}" placeholder="Filter files...">
+                </div>
+                <div class="field">
+                    <label for="docs-type">File type</label>
+                    <select id="docs-type" name="type">
+                        <option value="">All types</option>
+                        <option value="application/pdf" th:selected="${selectedType == 'application/pdf'}">PDF</option>
+                        <option value="image/" th:selected="${selectedType == 'image/'}">Images (PNG/JPEG)</option>
+                        <option value="text/" th:selected="${selectedType == 'text/'}">Text / MD / CSV</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="docs-sort">Sort by</label>
+                    <select id="docs-sort" name="sort">
+                        <option value="newest" th:selected="${selectedSort == 'newest'}">Newest uploaded</option>
+                        <option value="modified" th:selected="${selectedSort == 'modified'}">Last modified</option>
+                        <option value="name" th:selected="${selectedSort == 'name'}">Name (A–Z)</option>
+                        <option value="size" th:selected="${selectedSort == 'size'}">Largest size</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-secondary">Apply</button>
+            </form>
+
+            <div class="empty-state" th:if="${#lists.isEmpty(documents)}">
+                <p>No files match your personal vault filter.</p>
+                <a class="btn btn-primary" th:href="@{/upload}">Upload your first document</a>
+            </div>
+
+            <div class="table-wrap" th:if="${!#lists.isEmpty(documents)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Document name</th>
+                        <th>Type</th>
+                        <th>Size</th>
+                        <th>Sharing</th>
+                        <th>Modified</th>
+                        <th>Star</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="doc : ${documents}">
+                        <td>
+                            <a th:href="@{/d/{id}(id=${doc.publicId})}" th:text="${doc.fileName}">file.pdf</a>
+                            <div class="mono muted" th:text="${doc.publicId}">doc_...</div>
+                            <form th:action="@{/d/{id}/rename(id=${doc.publicId},next='documents')}" method="post" class="rename-inline">
+                                <input type="text" name="fileName" th:value="${doc.fileName}" maxlength="120" aria-label="Rename file">
+                                <button type="submit" class="btn btn-secondary btn-sm">Rename</button>
+                            </form>
+                        </td>
+                        <td th:text="${doc.contentType}">application/pdf</td>
+                        <td class="tabular" th:text="${@fmt.bytes(doc.sizeBytes)}">0 B</td>
+                        <td class="tabular">
+                            <span class="badge badge-action"
+                                  th:text="${(grantCounts.get(doc.publicId) != null ? grantCounts.get(doc.publicId) : 0) + ' active'}">0 active</span>
+                        </td>
+                        <td class="mono tabular" th:text="${@fmt.utc(doc.updatedAt)}">time</td>
+                        <td>
+                            <form th:action="@{/d/{id}/star(id=${doc.publicId},next='documents')}" method="post">
+                                <button type="submit"
+                                        class="btn btn-sm"
+                                        th:classappend="${starredIds != null and starredIds.contains(doc.publicId)} ? ' btn-primary' : ' btn-secondary'"
+                                        th:text="${starredIds != null and starredIds.contains(doc.publicId)} ? 'Starred' : 'Star'">Star</button>
+                            </form>
+                        </td>
+                        <td>
+                            <div class="actions-inline">
+                                <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}(id=${doc.publicId})}">Open</a>
+                                <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}/download(id=${doc.publicId})}">Download</a>
+                                <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}/trail(id=${doc.publicId})}">Trail</a>
+                                <form th:action="@{/d/{id}/trash(id=${doc.publicId})}"
+                                      method="post"
+                                      data-confirm="Move this file to Trash? All active shares will be revoked immediately.">
+                                    <button type="submit" class="btn btn-danger btn-sm">Trash</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </article>
     </section>
 </div>
 </body>

@@ -30,12 +30,12 @@ class MigrationRunnerTest {
         List<MigrationRecord> initial = mongoTemplate.findAll(MigrationRecord.class);
         assertThat(initial)
                 .extracting(MigrationRecord::getVersion)
-                .containsExactly("V001", "V002", "V003", "V004", "V005", "V006", "V007");
+                .containsExactly("V001", "V002", "V003", "V004", "V005", "V006", "V007", "V008");
 
         migrationRunner.runPendingMigrations();
 
         List<MigrationRecord> afterRerun = mongoTemplate.findAll(MigrationRecord.class);
-        assertThat(afterRerun).hasSize(7);
+        assertThat(afterRerun).hasSize(8);
 
         assertUniqueIndex("users", "idx_users_email");
         assertUniqueIndex("users", "idx_users_public_id");
@@ -52,6 +52,12 @@ class MigrationRunnerTest {
         assertIndexExists("grants", "idx_grants_grantee_status_at");
         assertIndexExists("grants", "idx_grants_granted_by_status_at");
         assertIndexExists("documents", "idx_documents_status");
+        assertIndexExists("login_history", "idx_login_history_user_at");
+        assertIndexExists("login_history", "idx_login_history_ttl");
+        assertUniqueIndex("starred_documents", "idx_starred_user_doc");
+        assertIndexExists("starred_documents", "idx_starred_user_at");
+        assertIndexExists("documents", "idx_documents_owner_status_trashed");
+        assertIndexExists("documents", "idx_documents_status_purge_after");
     }
 
     @Test

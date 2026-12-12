@@ -5,5 +5,6 @@ package com.trustvault.vault;
  */
 public enum DocumentStatus {
     ACTIVE,
+    TRASHED,
     DELETED
 }

@@ -21,9 +21,11 @@ public class VaultProperties {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private String ledgerKey = "";
+    private String totpEncryptionKey = "";
     private AdminProperties admin = new AdminProperties();
     private SessionProperties session = new SessionProperties();
     private UploadProperties upload = new UploadProperties();
+    private TrashProperties trash = new TrashProperties();
     private CorsProperties cors = new CorsProperties();
     private LedgerCheckpointProperties ledgerCheckpoint = new LedgerCheckpointProperties();
 
@@ -33,6 +35,14 @@ public class VaultProperties {
 
     public void setLedgerKey(String ledgerKey) {
         this.ledgerKey = ledgerKey;
+    }
+
+    public String getTotpEncryptionKey() {
+        return totpEncryptionKey;
+    }
+
+    public void setTotpEncryptionKey(String totpEncryptionKey) {
+        this.totpEncryptionKey = totpEncryptionKey;
     }
 
     public AdminProperties getAdmin() {
@@ -57,6 +67,14 @@ public class VaultProperties {
 
     public void setUpload(UploadProperties upload) {
         this.upload = upload;
+    }
+
+    public TrashProperties getTrash() {
+        return trash;
+    }
+
+    public void setTrash(TrashProperties trash) {
+        this.trash = trash;
     }
 
     public CorsProperties getCors() {
@@ -142,6 +160,18 @@ public class VaultProperties {
 
         public void setMaxSizeBytes(long maxSizeBytes) {
             this.maxSizeBytes = maxSizeBytes;
+        }
+    }
+
+    public static class TrashProperties {
+        private int retentionDays = 30;
+
+        public int getRetentionDays() {
+            return retentionDays;
+        }
+
+        public void setRetentionDays(int retentionDays) {
+            this.retentionDays = retentionDays <= 0 ? 30 : retentionDays;
         }
     }
 

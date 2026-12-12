@@ -54,23 +54,24 @@ public class NotificationService {
         }
 
         Instant seenAt;
+        boolean shareAlertsEnabled;
         List<AccessGrant> received;
         List<AccessGrant> sent;
         try (ExecutorService exec = Executors.newVirtualThreadPerTaskExecutor()) {
-            Future<Instant> seenFuture = exec.submit(() ->
-                    userRepository.findByPublicId(actor.publicId())
-                            .map(User::getNotificationsSeenAt)
-                            .orElse(null));
+            Future<User> userFuture = exec.submit(() ->
+                    userRepository.findByPublicId(actor.publicId()).orElse(null));
             Future<List<AccessGrant>> receivedFuture = exec.submit(() ->
                     grantRepository.findByGranteeIdAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE));
             Future<List<AccessGrant>> sentFuture = exec.submit(() ->
                     grantRepository.findByGrantedByAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE));
-            seenAt = await(seenFuture);
+            User loaded = await(userFuture);
+            seenAt = loaded != null ? loaded.getNotificationsSeenAt() : null;
+            shareAlertsEnabled = loaded == null || loaded.isNotifyShareEvents();
             received = await(receivedFuture);
             sent = await(sentFuture);
         }
 
-        if (received.isEmpty() && sent.isEmpty()) {
+        if (!shareAlertsEnabled || (received.isEmpty() && sent.isEmpty())) {
             return NotificationFeed.empty();
         }
 
@@ -131,23 +132,24 @@ public class NotificationService {
         }
 
         Instant seenAt;
+        boolean shareAlertsEnabled;
         List<AccessGrant> received;
         List<AccessGrant> sent;
         try (ExecutorService exec = Executors.newVirtualThreadPerTaskExecutor()) {
-            Future<Instant> seenFuture = exec.submit(() ->
-                    userRepository.findByPublicId(actor.publicId())
-                            .map(User::getNotificationsSeenAt)
-                            .orElse(null));
+            Future<User> userFuture = exec.submit(() ->
+                    userRepository.findByPublicId(actor.publicId()).orElse(null));
             Future<List<AccessGrant>> receivedFuture = exec.submit(() ->
                     grantRepository.findByGranteeIdAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE));
             Future<List<AccessGrant>> sentFuture = exec.submit(() ->
                     grantRepository.findByGrantedByAndStatusOrderByGrantedAtDesc(actor.publicId(), GrantStatus.ACTIVE));
-            seenAt = await(seenFuture);
+            User loaded = await(userFuture);
+            seenAt = loaded != null ? loaded.getNotificationsSeenAt() : null;
+            shareAlertsEnabled = loaded == null || loaded.isNotifyShareEvents();
             received = await(receivedFuture);
             sent = await(sentFuture);
         }
 
-        if (received.isEmpty() && sent.isEmpty()) {
+        if (!shareAlertsEnabled || (received.isEmpty() && sent.isEmpty())) {
             return 0L;
         }
 

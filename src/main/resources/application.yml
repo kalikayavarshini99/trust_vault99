@@ -31,6 +31,7 @@ server:
 
 trustvault:
   ledger-key: ${TV_LEDGER_KEY:}
+  totp-encryption-key: ${TV_TOTP_ENCRYPTION_KEY:}
   admin:
     email: ${TV_ADMIN_EMAIL:}
     password: ${TV_ADMIN_PASSWORD:}
@@ -40,3 +41,5 @@ trustvault:
     secure-cookie: false
   upload:
     max-size-bytes: 10485760
+  trash:
+    retention-days: ${TV_TRASH_RETENTION_DAYS:30}

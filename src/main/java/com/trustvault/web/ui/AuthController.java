@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -39,6 +40,9 @@ public class AuthController {
 
     @GetMapping("/login")
     public String loginPage(HttpServletRequest request, Model model) {
+        if (request.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken csrfToken) {
+            csrfToken.getToken();
+        }
         if (hasQueryFlag(request, "error")) {
             model.addAttribute("errorMessage", "Invalid email or password");
         }
@@ -60,7 +64,10 @@ public class AuthController {
     }
 
     @GetMapping("/signup")
-    public String signupPage(Model model) {
+    public String signupPage(HttpServletRequest request, Model model) {
+        if (request.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken csrfToken) {
+            csrfToken.getToken();
+        }
         if (!model.containsAttribute("signupRequest")) {
             model.addAttribute("signupRequest", new SignupRequest("", "", ""));
         }

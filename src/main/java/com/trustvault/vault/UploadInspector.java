@@ -2,15 +2,22 @@ package com.trustvault.vault;
 
 import com.trustvault.common.exception.InvalidUploadException;
 import com.trustvault.config.VaultProperties;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import org.apache.tika.Tika;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
@@ -87,6 +94,69 @@ public class UploadInspector {
         return new InspectedUpload(sanitizedName, canonicalMime, bytes.length, sha256, bytes);
     }
 
+    /**
+     * Validates a profile photo upload (PNG/JPEG only, <= 2 MB, <= 2048 px) and re-encodes
+     * it to strip any embedded metadata or trailing payload.
+     */
+    public InspectedUpload inspectAvatarPhoto(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new InvalidUploadException("Please choose a PNG or JPEG image.");
+        }
+        long maxPhotoBytes = 2L * 1024L * 1024L;
+        if (file.getSize() > maxPhotoBytes) {
+            throw new InvalidUploadException("Profile photo exceeds the 2 MB limit.");
+        }
+        String sanitizedName = sanitizeFilename(file.getOriginalFilename());
+        String ext = extractExtension(sanitizedName);
+        if (!"png".equals(ext) && !"jpg".equals(ext) && !"jpeg".equals(ext)) {
+            throw new InvalidUploadException("Profile photo must be a PNG or JPEG file.");
+        }
+        byte[] raw = readBoundedBytes(file, maxPhotoBytes);
+        String detected = tika.detect(raw);
+        if (!ALLOWED_EXTENSION_MIMES.get(ext).contains(detected)) {
+            throw new InvalidUploadException("Image file contents do not match its extension.");
+        }
+        try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(raw))) {
+            if (iis == null) {
+                throw new InvalidUploadException("Invalid image file.");
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+            if (!readers.hasNext()) {
+                throw new InvalidUploadException("Unsupported image format.");
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(iis, true, true);
+                int w = reader.getWidth(0);
+                int h = reader.getHeight(0);
+                if (w <= 0 || h <= 0 || w > 2048 || h > 2048) {
+                    throw new InvalidUploadException("Profile photo dimensions must not exceed 2048 px.");
+                }
+                BufferedImage decoded = reader.read(0);
+                if (decoded == null) {
+                    throw new InvalidUploadException("Unable to decode image.");
+                }
+                BufferedImage clean = new BufferedImage(decoded.getWidth(), decoded.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g = clean.createGraphics();
+                try {
+                    g.drawImage(decoded, 0, 0, null);
+                } finally {
+                    g.dispose();
+                }
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                if (!ImageIO.write(clean, "png", out)) {
+                    throw new InvalidUploadException("Unable to process profile photo.");
+                }
+                byte[] cleanBytes = out.toByteArray();
+                return new InspectedUpload("avatar.png", "image/png", cleanBytes.length, sha256Hex(cleanBytes), cleanBytes);
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException ex) {
+            throw new InvalidUploadException("Unable to process profile photo.");
+        }
+    }
+
     public static String sanitizeFilename(String rawFilename) {
         if (rawFilename == null) {
             throw new InvalidUploadException("Filename is required.");
@@ -119,6 +189,10 @@ public class UploadInspector {
     }
 
     private byte[] readBoundedBytes(MultipartFile file) {
+        return readBoundedBytes(file, maxSizeBytes);
+    }
+
+    private byte[] readBoundedBytes(MultipartFile file, long limitBytes) {
         try (InputStream in = file.getInputStream();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];
@@ -126,8 +200,8 @@ public class UploadInspector {
             int read;
             while ((read = in.read(buffer)) != -1) {
                 total += read;
-                if (total > maxSizeBytes) {
-                    throw new InvalidUploadException("File exceeds the maximum allowed size of 10 MB.");
+                if (total > limitBytes) {
+                    throw new InvalidUploadException("File exceeds the maximum allowed size limit.");
                 }
                 out.write(buffer, 0, read);
             }

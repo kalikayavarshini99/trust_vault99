@@ -1,19 +1,43 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Account settings')}"></head>
+<head th:replace="~{fragments/layout :: head('Profile & Security Settings')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
     <section class="form-stack">
         <div class="flash" th:if="${settingsSuccess}" th:text="${settingsSuccess}"></div>
         <div class="flash flash-error" th:if="${settingsError}" th:text="${settingsError}"></div>
 
+        <!-- One-time recovery codes banner -->
+        <article class="card flash-warn" th:if="${recoveryCodes != null and !#lists.isEmpty(recoveryCodes)}">
+            <div class="card-header">
+                <h2 class="card-title">Save your one-time recovery codes</h2>
+                <span class="badge badge-warn">SHOWN ONCE ONLY</span>
+            </div>
+            <p class="muted">Store these single-use backup codes safely. Each code can sign you in once if you lose access to your authenticator app.</p>
+            <div class="recovery-grid">
+                <code class="recovery-code" th:each="rc : ${recoveryCodes}" th:text="${rc}">XXXX-XXXX-XXXX</code>
+            </div>
+        </article>
+
+        <!-- 1. Personal Information -->
         <div class="two-col">
             <article class="card">
                 <div class="card-header">
-                    <h2 class="card-title">Profile &amp; identity</h2>
+                    <h2 class="card-title">Personal information</h2>
                     <span class="badge"
                           th:classappend="${profile.role == 'ADMIN'} ? ' badge-owner' : ' badge-action'"
                           th:text="${profile.role}">USER</span>
+                </div>
+
+                <div class="profile-head">
+                    <div class="profile-avatar-lg">
+                        <img th:if="${profile.hasPhoto}" th:src="@{/account/photo}" alt="Profile photo">
+                        <span th:if="${!profile.hasPhoto}" th:text="${currentUserInitials}">U</span>
+                    </div>
+                    <div>
+                        <strong th:text="${profile.displayName}">Display Name</strong>
+                        <div class="muted" th:text="${profile.email}">user@example.com</div>
+                    </div>
                 </div>
 
                 <dl class="profile-meta">
@@ -22,96 +46,318 @@
                         <dd class="mono" th:text="${profile.publicId}">usr_...</dd>
                     </div>
                     <div>
-                        <dt class="muted">Email address</dt>
-                        <dd th:text="${profile.email}">user@example.com</dd>
-                    </div>
-                    <div>
                         <dt class="muted">Created</dt>
                         <dd class="mono tabular" th:text="${@fmt.ist(profile.createdAt)}">IST</dd>
                     </div>
+                    <div>
+                        <dt class="muted">Last successful login</dt>
+                        <dd class="mono tabular" th:text="${profile.lastLoginAt != null ? @fmt.ist(profile.lastLoginAt) : 'Current session'}">IST</dd>
+                    </div>
                 </dl>
 
-                <form th:action="@{/settings/profile}" method="post" class="form-stack">
-                    <div class="field">
-                        <label for="displayName">Display name</label>
-                        <input id="displayName" name="displayName" type="text" maxlength="80"
-                               th:value="${profile.displayName}" required>
+                <div class="form-stack">
+                    <form th:action="@{/settings/profile}" method="post" class="form-stack">
+                        <div class="field">
+                            <label for="displayName">Edit display name</label>
+                            <input id="displayName" name="displayName" type="text" maxlength="80"
+                                   th:value="${profile.displayName}" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Save display name</button>
+                    </form>
+
+                    <form th:action="@{/settings/photo}" method="post" enctype="multipart/form-data" class="form-stack">
+                        <div class="field">
+                            <label for="photo">Change profile photo (PNG or JPEG · max 2 MB)</label>
+                            <input id="photo" name="photo" type="file" accept="image/png,image/jpeg" required>
+                        </div>
+                        <button type="submit" class="btn btn-secondary">Upload photo</button>
+                    </form>
+                </div>
+            </article>
+
+            <!-- 2A. Security: Two-Factor Authentication & Change Password -->
+            <div class="form-stack">
+                <article class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Two-factor authentication (TOTP)</h2>
+                        <span class="badge"
+                              th:classappend="${profile.totpEnabled} ? ' badge-allowed' : ' badge-warn'"
+                              th:text="${profile.totpEnabled} ? 'ENABLED' : 'NOT ENABLED'">NOT ENABLED</span>
                     </div>
-                    <button type="submit" class="btn btn-primary">Save display name</button>
+
+                    <div th:if="${!profile.totpEnabled}" class="form-stack">
+                        <p class="muted">Protect logins with Google Authenticator, Microsoft Authenticator, or Authy.</p>
+
+                        <div th:if="${enrollmentSetup != null}" class="qr-panel">
+                            <img class="qr-image" th:src="${enrollmentSetup.qrDataUri}" alt="Scan this QR code with your authenticator app">
+                            <div class="form-stack">
+                                <div>
+                                    <div class="muted">Manual setup key:</div>
+                                    <code class="mono" th:text="${enrollmentSetup.manualSecret}">SECRET</code>
+                                </div>
+                                <form th:action="@{/settings/2fa/confirm}" method="post" class="form-stack">
+                                    <div class="field">
+                                        <label for="enroll-code">Enter 6-digit code to activate 2FA</label>
+                                        <input id="enroll-code" name="code" type="text" inputmode="numeric" maxlength="10"
+                                               placeholder="123456" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary">Confirm &amp; enable 2FA</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <form th:if="${enrollmentSetup == null}" th:action="@{/settings/2fa/setup}" method="post">
+                            <button type="submit" class="btn btn-primary">Set up authenticator app (QR)</button>
+                        </form>
+                    </div>
+
+                    <div th:if="${profile.totpEnabled}" class="form-stack">
+                        <p class="muted">
+                            Remaining single-use recovery codes:
+                            <strong class="mono" th:text="${profile.remainingRecoveryCodes}">8</strong>
+                        </p>
+
+                        <form th:action="@{/settings/2fa/recovery-codes}" method="post" class="form-stack">
+                            <div class="field">
+                                <label for="regen-password">Current password (to regenerate recovery codes)</label>
+                                <input id="regen-password" name="currentPassword" type="password" autocomplete="current-password" required>
+                            </div>
+                            <div class="field">
+                                <label for="regen-totp">Current 6-digit authenticator code</label>
+                                <input id="regen-totp" name="totpCode" type="text" inputmode="numeric" placeholder="123456" required>
+                            </div>
+                            <button type="submit" class="btn btn-secondary">Regenerate recovery codes</button>
+                        </form>
+
+                        <form th:action="@{/settings/2fa/disable}"
+                              method="post"
+                              class="form-stack"
+                              data-confirm="Disable two-factor authentication? Your account will be less secure.">
+                            <div class="field">
+                                <label for="disable-password">Current password (to disable 2FA)</label>
+                                <input id="disable-password" name="currentPassword" type="password" autocomplete="current-password" required>
+                            </div>
+                            <div class="field">
+                                <label for="disable-code">Authenticator or recovery code</label>
+                                <input id="disable-code" name="secondFactorCode" type="text" placeholder="123456" required>
+                            </div>
+                            <button type="submit" class="btn btn-danger">Disable 2FA</button>
+                        </form>
+                    </div>
+                </article>
+
+                <article class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Change password</h2>
+                    </div>
+
+                    <form th:action="@{/settings/password}" method="post" class="form-stack">
+                        <div class="field">
+                            <label for="currentPassword">Current password</label>
+                            <div class="password-wrap">
+                                <input id="currentPassword" name="currentPassword" type="password"
+                                       autocomplete="current-password" required>
+                                <button type="button"
+                                        class="password-toggle"
+                                        data-password-toggle="currentPassword"
+                                        aria-label="Show password"
+                                        aria-pressed="false">
+                                    <svg data-eye-open viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                    <svg data-eye-closed hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                        <line x1="1" y1="1" x2="23" y2="23"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label for="newPassword">New password</label>
+                            <div class="password-wrap">
+                                <input id="newPassword"
+                                       name="newPassword"
+                                       type="password"
+                                       autocomplete="new-password"
+                                       minlength="10"
+                                       maxlength="128"
+                                       pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{10,128}"
+                                       title="10–128 characters with uppercase, lowercase, number, and symbol (no spaces)"
+                                       data-password-rules="settings-rules"
+                                       required>
+                                <button type="button"
+                                        class="password-toggle"
+                                        data-password-toggle="newPassword"
+                                        aria-label="Show password"
+                                        aria-pressed="false">
+                                    <svg data-eye-open viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                    <svg data-eye-closed hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                        <line x1="1" y1="1" x2="23" y2="23"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <ul id="settings-rules" class="password-rules" aria-live="polite">
+                                <li data-rule="length"><span data-rule-state>Need</span> 10–128 characters, no spaces</li>
+                                <li data-rule="upper"><span data-rule-state>Need</span> Uppercase letter (A–Z)</li>
+                                <li data-rule="lower"><span data-rule-state>Need</span> Lowercase letter (a–z)</li>
+                                <li data-rule="digit"><span data-rule-state>Need</span> Number (0–9)</li>
+                                <li data-rule="symbol"><span data-rule-state>Need</span> Special character (!@#$...)</li>
+                            </ul>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Update password</button>
+                    </form>
+                </article>
+            </div>
+        </div>
+
+        <!-- 2B. Active Sessions & Login History -->
+        <article class="card">
+            <div class="card-header">
+                <h2 class="card-title">Active sessions</h2>
+                <div class="actions-inline">
+                    <form th:action="@{/settings/sessions/revoke-others}" method="post">
+                        <button type="submit" class="btn btn-secondary btn-sm">Revoke other sessions</button>
+                    </form>
+                    <form th:action="@{/settings/sessions/revoke-all}"
+                          method="post"
+                          data-confirm="Log out from all devices including this session?">
+                        <button type="submit" class="btn btn-danger btn-sm">Log out from all devices</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="empty-state" th:if="${#lists.isEmpty(activeSessions)}">
+                No active server sessions found.
+            </div>
+
+            <div class="table-wrap" th:if="${!#lists.isEmpty(activeSessions)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Session</th>
+                        <th>IP address</th>
+                        <th>Device / User-Agent</th>
+                        <th>Created</th>
+                        <th>Last accessed</th>
+                        <th>Action</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="ses : ${activeSessions}">
+                        <td class="mono">
+                            <span th:text="${ses.handle}">ses_...</span>
+                            <span class="badge badge-allowed" th:if="${ses.current}">CURRENT</span>
+                        </td>
+                        <td class="mono" th:text="${ses.ip}">IP</td>
+                        <td th:text="${ses.userAgent}">Browser</td>
+                        <td class="mono tabular" th:text="${@fmt.ist(ses.createdAt)}">IST</td>
+                        <td class="mono tabular" th:text="${@fmt.ist(ses.lastAccessedAt)}">IST</td>
+                        <td>
+                            <form th:if="${!ses.current}"
+                                  th:action="@{/settings/sessions/{h}/revoke(h=${ses.handle})}"
+                                  method="post">
+                                <button type="submit" class="btn btn-danger btn-sm">Revoke</button>
+                            </form>
+                            <span class="muted" th:if="${ses.current}">Active now</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </article>
+
+        <article class="card">
+            <div class="card-header">
+                <h2 class="card-title">Login history</h2>
+            </div>
+
+            <div class="empty-state" th:if="${#lists.isEmpty(loginHistory)}">
+                No recent authentication events recorded yet.
+            </div>
+
+            <div class="table-wrap" th:if="${!#lists.isEmpty(loginHistory)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Outcome</th>
+                        <th>Detail</th>
+                        <th>IP</th>
+                        <th>Device</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="ev : ${loginHistory}">
+                        <td class="mono tabular" th:text="${@fmt.ist(ev.at)}">IST</td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${ev.outcome == 'FAILURE' or ev.outcome == 'TOTP_FAILED'} ? ' badge-denied' : ' badge-allowed'"
+                                  th:text="${ev.outcome}">SUCCESS</span>
+                        </td>
+                        <td th:text="${ev.detail}">detail</td>
+                        <td class="mono" th:text="${ev.ip}">ip</td>
+                        <td th:text="${ev.userAgent}">device</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </article>
+
+        <!-- 3. Privacy & 4. Account Management -->
+        <div class="two-col">
+            <article class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Privacy &amp; notification preferences</h2>
+                </div>
+                <form th:action="@{/settings/privacy}" method="post" class="form-stack">
+                    <label class="check-field">
+                        <input type="checkbox" name="notifySecurityAlerts" value="true" th:checked="${profile.notifySecurityAlerts}">
+                        <span>Account security notifications</span>
+                    </label>
+                    <label class="check-field">
+                        <input type="checkbox" name="notifyShareEvents" value="true" th:checked="${profile.notifyShareEvents}">
+                        <span>Document sharing notifications</span>
+                    </label>
+                    <label class="check-field">
+                        <input type="checkbox" name="notifyAuditAlerts" value="true" th:checked="${profile.notifyAuditAlerts}">
+                        <span>Security event notifications</span>
+                    </label>
+                    <button type="submit" class="btn btn-secondary">Save preferences</button>
                 </form>
             </article>
 
-            <article class="card">
+            <article class="card" th:if="${!isAdmin}">
                 <div class="card-header">
-                    <h2 class="card-title">Change password</h2>
+                    <h2 class="card-title">Account management (permanent deletion)</h2>
                 </div>
-
-                <form th:action="@{/settings/password}" method="post" class="form-stack">
+                <p class="muted">
+                    Deleting your account permanently removes all documents you own, all stored GridFS files, all active sharing grants you created, your stars, and active sessions. Immutable ledger entries remain tamper-evident.
+                </p>
+                <form th:action="@{/settings/delete-account}"
+                      method="post"
+                      class="form-stack"
+                      data-confirm="PERMANENTLY DELETE your TrustVault account and all owned documents? This cannot be undone.">
                     <div class="field">
-                        <label for="currentPassword">Current password</label>
-                        <div class="password-wrap">
-                            <input id="currentPassword" name="currentPassword" type="password"
-                                   autocomplete="current-password" required>
-                            <button type="button"
-                                    class="password-toggle"
-                                    data-password-toggle="currentPassword"
-                                    aria-label="Show password"
-                                    aria-pressed="false">
-                                <svg data-eye-open viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                                    <circle cx="12" cy="12" r="3"/>
-                                </svg>
-                                <svg data-eye-closed hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-                                    <line x1="1" y1="1" x2="23" y2="23"/>
-                                </svg>
-                            </button>
-                        </div>
+                        <label for="delete-password">Current password</label>
+                        <input id="delete-password" name="currentPassword" type="password" autocomplete="current-password" required>
                     </div>
-
-                    <div class="field">
-                        <label for="newPassword">New password</label>
-                        <div class="password-wrap">
-                            <input id="newPassword"
-                                   name="newPassword"
-                                   type="password"
-                                   autocomplete="new-password"
-                                   minlength="10"
-                                   maxlength="128"
-                                   pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{10,128}"
-                                   title="10–128 characters with uppercase, lowercase, number, and symbol (no spaces)"
-                                   data-password-rules="settings-rules"
-                                   required>
-                            <button type="button"
-                                    class="password-toggle"
-                                    data-password-toggle="newPassword"
-                                    aria-label="Show password"
-                                    aria-pressed="false">
-                                <svg data-eye-open viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                                    <circle cx="12" cy="12" r="3"/>
-                                </svg>
-                                <svg data-eye-closed hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-                                    <line x1="1" y1="1" x2="23" y2="23"/>
-                                </svg>
-                            </button>
-                        </div>
-                        <ul id="settings-rules" class="password-rules" aria-live="polite">
-                            <li data-rule="length"><span data-rule-state>Need</span> 10–128 characters, no spaces</li>
-                            <li data-rule="upper"><span data-rule-state>Need</span> Uppercase letter (A–Z)</li>
-                            <li data-rule="lower"><span data-rule-state>Need</span> Lowercase letter (a–z)</li>
-                            <li data-rule="digit"><span data-rule-state>Need</span> Number (0–9)</li>
-                            <li data-rule="symbol"><span data-rule-state>Need</span> Special character (!@#$...)</li>
-                        </ul>
+                    <div class="field" th:if="${profile.totpEnabled}">
+                        <label for="delete-2fa">2FA code or recovery code</label>
+                        <input id="delete-2fa" name="secondFactorCode" type="text" placeholder="123456" required>
                     </div>
-                    <button type="submit" class="btn btn-primary">Update password</button>
+                    <button type="submit" class="btn btn-danger">Request permanent account deletion</button>
                 </form>
             </article>
         </div>

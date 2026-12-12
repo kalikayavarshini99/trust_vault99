@@ -23,6 +23,10 @@ public class VaultDocument {
     private ObjectId gridFsId;
     private DocumentStatus status;
     private Instant createdAt;
+    private Instant updatedAt;
+    private Instant trashedAt;
+    private String trashedBy;
+    private Instant purgeAfter;
     private Instant deletedAt;
 
     public VaultDocument() {
@@ -47,6 +51,7 @@ public class VaultDocument {
         this.gridFsId = gridFsId;
         this.status = status;
         this.createdAt = createdAt;
+        this.updatedAt = createdAt;
     }
 
     public ObjectId getId() {
@@ -89,12 +94,50 @@ public class VaultDocument {
         return createdAt;
     }
 
+    public Instant getUpdatedAt() {
+        return updatedAt != null ? updatedAt : createdAt;
+    }
+
+    public Instant getTrashedAt() {
+        return trashedAt;
+    }
+
+    public String getTrashedBy() {
+        return trashedBy;
+    }
+
+    public Instant getPurgeAfter() {
+        return purgeAfter;
+    }
+
     public Instant getDeletedAt() {
         return deletedAt;
+    }
+
+    public void rename(String newFileName, Instant now) {
+        this.fileName = newFileName;
+        this.updatedAt = now;
+    }
+
+    public void markTrashed(String actorId, Instant now, Instant purgeAfter) {
+        this.status = DocumentStatus.TRASHED;
+        this.trashedAt = now;
+        this.trashedBy = actorId;
+        this.purgeAfter = purgeAfter;
+        this.updatedAt = now;
+    }
+
+    public void restore(Instant now) {
+        this.status = DocumentStatus.ACTIVE;
+        this.trashedAt = null;
+        this.trashedBy = null;
+        this.purgeAfter = null;
+        this.updatedAt = now;
     }
 
     public void markDeleted(Instant deletedAt) {
         this.status = DocumentStatus.DELETED;
         this.deletedAt = deletedAt;
+        this.updatedAt = deletedAt;
     }
 }

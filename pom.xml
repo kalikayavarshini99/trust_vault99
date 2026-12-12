@@ -22,6 +22,7 @@
         <mongodb-spring-session.version>4.0.0</mongodb-spring-session.version>
         <tika.version>4.2.0</tika.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <qrcodegen.version>1.8.0</qrcodegen.version>
         <flapdoodle.spring4x.version>4.33.0</flapdoodle.spring4x.version>
         <archunit.version>1.5.1</archunit.version>
     </properties>
@@ -66,6 +67,12 @@
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
             <version>${pdfbox.version}</version>
+        </dependency>
+        <!-- Server-side QR generation for TOTP 2FA enrollment -->
+        <dependency>
+            <groupId>io.nayuki</groupId>
+            <artifactId>qrcodegen</artifactId>
+            <version>${qrcodegen.version}</version>
         </dependency>
 
         <!-- Test starters (modularized in Spring Boot 4) -->

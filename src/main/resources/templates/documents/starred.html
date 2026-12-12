@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Starred')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="form-stack">
+        <div class="flash" th:if="${shareSuccess}" th:text="${shareSuccess}"></div>
+
+        <article class="card">
+            <div class="card-header">
+                <h2 class="card-title">Starred files</h2>
+            </div>
+
+            <div class="empty-state" th:if="${#lists.isEmpty(starredDocs)}">
+                No starred files yet. Star any file you own or have active shared access to for quick access.
+            </div>
+
+            <div class="table-wrap" th:if="${!#lists.isEmpty(starredDocs)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Document name</th>
+                        <th>Owner</th>
+                        <th>Access</th>
+                        <th>Modified</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="item : ${starredDocs}">
+                        <td>
+                            <a th:href="@{/d/{id}(id=${item.documentId})}" th:text="${item.fileName}">file</a>
+                            <div class="mono muted" th:text="${item.documentId} + ' · ' + ${@fmt.bytes(item.sizeBytes)}">doc_...</div>
+                        </td>
+                        <td th:text="${item.ownerEmail}">owner@example.com</td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${item.owner} ? ' badge-owner' : (${item.canDownload} ? ' badge-download' : ' badge-view')"
+                                  th:text="${item.accessLabel}">OWNER</span>
+                        </td>
+                        <td class="mono tabular" th:text="${@fmt.utc(item.updatedAt)}">time</td>
+                        <td>
+                            <div class="actions-inline">
+                                <a class="btn btn-secondary btn-sm" th:href="@{/d/{id}(id=${item.documentId})}">Open</a>
+                                <a class="btn btn-primary btn-sm"
+                                   th:if="${item.canDownload}"
+                                   th:href="@{/d/{id}/download(id=${item.documentId})}">Download</a>
+                                <form th:action="@{/d/{id}/star(id=${item.documentId},next='starred')}" method="post">
+                                    <button type="submit" class="btn btn-secondary btn-sm">Unstar</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </section>
+</div>
+</body>
+</html>

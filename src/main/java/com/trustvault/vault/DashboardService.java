@@ -26,6 +26,7 @@ public class DashboardService {
 
     private final DocumentService documentService;
     private final SharingService sharingService;
+    private final StarredService starredService;
     private final AccountSettingsService accountSettingsService;
     private final AuditLedger auditLedger;
     private final Clock clock;
@@ -33,11 +34,13 @@ public class DashboardService {
     public DashboardService(
             DocumentService documentService,
             SharingService sharingService,
+            StarredService starredService,
             AccountSettingsService accountSettingsService,
             AuditLedger auditLedger,
             Clock clock) {
         this.documentService = documentService;
         this.sharingService = sharingService;
+        this.starredService = starredService;
         this.accountSettingsService = accountSettingsService;
         this.auditLedger = auditLedger;
         this.clock = clock;
@@ -47,12 +50,14 @@ public class DashboardService {
         DocumentService.OwnedSnapshot ownedSnapshot;
         long sharedWithMeCount;
         long activeGrantsGiven;
+        long starredCount;
         LedgerVerificationResult ledgerStatus;
 
         try (ExecutorService exec = Executors.newVirtualThreadPerTaskExecutor()) {
             Future<DocumentService.OwnedSnapshot> ownedFuture = exec.submit(() -> documentService.getOwnedSnapshot(actor));
             Future<Long> sharedFuture = exec.submit(() -> sharingService.countActiveSharedWithMe(actor));
             Future<Long> grantsFuture = exec.submit(() -> sharingService.countActiveGrantsGivenBy(actor));
+            Future<Long> starredFuture = exec.submit(() -> starredService.countAccessibleStarred(actor));
             Future<LedgerVerificationResult> ledgerFuture = actor.isAdmin()
                     ? exec.submit(auditLedger::verify)
                     : null;
@@ -60,6 +65,7 @@ public class DashboardService {
             ownedSnapshot = await(ownedFuture);
             sharedWithMeCount = await(sharedFuture);
             activeGrantsGiven = await(grantsFuture);
+            starredCount = await(starredFuture);
             ledgerStatus = ledgerFuture != null ? await(ledgerFuture) : null;
         }
 
@@ -87,9 +93,11 @@ public class DashboardService {
 
         return new DashboardView(
                 ownedSnapshot.activeCount(),
+                ownedSnapshot.trashedCount(),
                 ownedSnapshot.activeStorageBytes(),
                 sharedWithMeCount,
                 activeGrantsGiven,
+                starredCount,
                 recentEventsCount,
                 recentActivity,
                 ledgerStatus);
@@ -118,9 +126,11 @@ public class DashboardService {
 
     public record DashboardView(
             int ownedDocuments,
+            int trashedDocuments,
             long ownedStorageBytes,
             long sharedWithMe,
             long activeGrantsGiven,
+            long starredDocuments,
             long eventsLast7Days,
             List<LedgerEventSummary> recentActivity,
             LedgerVerificationResult adminLedgerStatus

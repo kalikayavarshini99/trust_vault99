@@ -47,9 +47,10 @@
                 <strong>Security controls enforced</strong>
             </div>
             <div class="security-strip-items">
-                <span>Gatekeeper: Live DB</span>
-                <span>Revocation: Immediate</span>
-                <span>Ledger: HMAC-SHA256</span>
+                <a class="btn btn-primary btn-sm" th:href="@{/upload}">Upload from device</a>
+                <a class="btn btn-secondary btn-sm" th:href="@{/camera}">Capture using camera</a>
+                <a class="btn btn-secondary btn-sm" th:href="@{/starred}">Starred</a>
+                <a class="btn btn-secondary btn-sm" th:href="@{/trash}">Trash (<span th:text="${dashboard.trashedDocuments}">0</span>)</a>
             </div>
         </div>
 
@@ -63,12 +64,16 @@
                 <div class="kpi-label">Storage used</div>
             </article>
             <article class="card kpi-card">
-                <div class="kpi-value" th:text="${dashboard.sharedWithMe}">0</div>
-                <div class="kpi-label">Shared with you</div>
+                <div class="kpi-value" th:text="${dashboard.activeGrantsGiven}">0</div>
+                <div class="kpi-label">Files shared with others</div>
             </article>
             <article class="card kpi-card">
-                <div class="kpi-value" th:text="${dashboard.activeGrantsGiven}">0</div>
-                <div class="kpi-label">Active grants you created</div>
+                <div class="kpi-value" th:text="${dashboard.sharedWithMe}">0</div>
+                <div class="kpi-label">Files shared with me</div>
+            </article>
+            <article class="card kpi-card">
+                <div class="kpi-value" th:text="${dashboard.starredDocuments}">0</div>
+                <div class="kpi-label">Starred files</div>
             </article>
             <article class="card kpi-card">
                 <div class="kpi-value" th:text="${dashboard.eventsLast7Days}">0</div>

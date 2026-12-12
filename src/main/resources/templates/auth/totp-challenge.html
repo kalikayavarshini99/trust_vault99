@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Two-factor verification · TrustVault</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/trustvault-icon.svg(v='20261212a')}">
+    <link rel="icon" type="image/png" sizes="32x32" th:href="@{/images/trustvault-icon-32.png(v='20261212a')}">
+    <link rel="apple-touch-icon" sizes="192x192" th:href="@{/images/trustvault-icon-192.png(v='20261212a')}">
+    <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/space-grotesk-700.woff2}" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-400.woff2}" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" th:href="@{/fonts/manrope-600.woff2}" crossorigin>
+    <link rel="stylesheet" th:href="@{/css/tokens.css(v='20261212a')}">
+    <link rel="stylesheet" th:href="@{/css/auth.css(v='20261212a')}">
+    <script defer th:src="@{/js/app.js(v='20261212a')}"></script>
+</head>
+<body>
+<main class="auth-shell">
+    <section class="auth-card" aria-label="Two-factor authentication verification">
+        <a class="brand" th:href="@{/login/2fa}">
+            <img class="brand-icon" th:src="@{/images/trustvault-icon.svg(v='20261212a')}" alt="" width="30" height="30">
+            <span>TrustVault</span>
+        </a>
+        <p class="tagline">Two-factor verification is required for this account.</p>
+        <h1>Verify identity</h1>
+
+        <div class="alert alert-error" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+        <form th:action="@{/login/2fa}" method="post" class="auth-form" data-csrf-refresh>
+            <div class="field">
+                <label for="totp-code">6-digit authenticator code or recovery code</label>
+                <input id="totp-code" name="code" type="text" inputmode="text" autocomplete="one-time-code"
+                       placeholder="123456 or XXXX-XXXX-XXXX" required>
+                <span class="field-hint">Single-use recovery codes remain valid once if your authenticator is unavailable.</span>
+            </div>
+            <button type="submit" class="btn-primary">Verify and continue</button>
+        </form>
+
+        <form th:action="@{/logout}" method="post" class="auth-form">
+            <button type="submit" class="auth-switch">Cancel and sign out</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

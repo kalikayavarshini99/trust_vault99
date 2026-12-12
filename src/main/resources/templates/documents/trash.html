@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Trash')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: shell(${activeNav}, ${pageTitle}, ~{::section})}">
+    <section class="form-stack">
+        <div class="flash" th:if="${vaultSuccess}" th:text="${vaultSuccess}"></div>
+
+        <article class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Trash</h2>
+                    <p class="muted"
+                       th:text="'Trashed files are private to you, remain inaccessible via document links, and are permanently purged after ' + ${retentionDays} + ' days. Restoring does not re-enable previous shares.'">
+                        Retention notice
+                    </p>
+                </div>
+            </div>
+
+            <div class="empty-state" th:if="${#lists.isEmpty(trashedDocs)}">
+                Your Trash is empty.
+            </div>
+
+            <div class="table-wrap" th:if="${!#lists.isEmpty(trashedDocs)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Document name</th>
+                        <th>Type</th>
+                        <th>Size</th>
+                        <th>Trashed at</th>
+                        <th>Auto-purge after</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="doc : ${trashedDocs}">
+                        <td>
+                            <strong th:text="${doc.fileName}">file.pdf</strong>
+                            <div class="mono muted" th:text="${doc.publicId}">doc_...</div>
+                        </td>
+                        <td th:text="${doc.contentType}">application/pdf</td>
+                        <td class="tabular" th:text="${@fmt.bytes(doc.sizeBytes)}">0 B</td>
+                        <td class="mono tabular" th:text="${@fmt.utc(doc.trashedAt)}">time</td>
+                        <td class="mono tabular" th:text="${@fmt.utc(doc.purgeAfter)}">purge</td>
+                        <td>
+                            <div class="actions-inline">
+                                <form th:action="@{/d/{id}/restore(id=${doc.publicId})}" method="post">
+                                    <button type="submit" class="btn btn-primary btn-sm">Restore</button>
+                                </form>
+                                <form th:action="@{/d/{id}/purge(id=${doc.publicId})}"
+                                      method="post"
+                                      data-confirm="Permanently delete this document? Its stored file bytes will be erased irreversibly.">
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete permanently</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </article>
+    </section>
+</div>
+</body>
+</html>

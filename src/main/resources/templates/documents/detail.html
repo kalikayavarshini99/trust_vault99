@@ -19,12 +19,19 @@
                             <span class="mono" th:text="${doc.publicId}">doc_...</span>
                             · <span th:text="${doc.contentType}">application/pdf</span>
                             · <span class="tabular" th:text="${@fmt.bytes(doc.sizeBytes)}">0 B</span>
+                            · Updated <span class="mono" th:text="${@fmt.utc(doc.updatedAt)}">time</span>
                         </div>
                     </div>
                     <div class="actions-inline">
                         <span class="badge badge-owner" th:if="${isOwner}">OWNER</span>
                         <span class="badge badge-download" th:if="${!isOwner and canDownload}">DOWNLOAD</span>
                         <span class="badge badge-view" th:if="${viewOnly}">VIEW ONLY</span>
+                        <form th:action="@{/d/{id}/star(id=${doc.publicId},next='detail')}" method="post">
+                            <button type="submit"
+                                    class="btn btn-sm"
+                                    th:classappend="${starred} ? ' btn-primary' : ' btn-secondary'"
+                                    th:text="${starred} ? 'Starred' : 'Star'">Star</button>
+                        </form>
                         <a class="btn btn-primary btn-sm"
                            th:if="${canDownload}"
                            th:href="@{/d/{id}/download(id=${doc.publicId})}">Download</a>
@@ -48,6 +55,19 @@
             </article>
 
             <aside class="form-stack" th:if="${canManage}">
+                <article class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Rename document</h2>
+                    </div>
+                    <form th:action="@{/d/{id}/rename(id=${doc.publicId},next='detail')}" method="post" class="form-stack">
+                        <div class="field">
+                            <label for="rename-input">File name</label>
+                            <input id="rename-input" name="fileName" type="text" maxlength="120" th:value="${doc.fileName}" required>
+                        </div>
+                        <button type="submit" class="btn btn-secondary">Save filename</button>
+                    </form>
+                </article>
+
                 <article class="card">
                     <div class="card-header">
                         <h2 class="card-title">Access permissions</h2>
@@ -126,11 +146,18 @@
                     <div class="card-header">
                         <h2 class="card-title">Danger zone</h2>
                     </div>
-                    <form th:action="@{/d/{id}/delete(id=${doc.publicId})}"
-                          method="post"
-                          data-confirm="Delete this document permanently? Its GridFS bytes will be removed.">
-                        <button type="submit" class="btn btn-danger">Delete document</button>
-                    </form>
+                    <div class="actions-inline">
+                        <form th:action="@{/d/{id}/trash(id=${doc.publicId})}"
+                              method="post"
+                              data-confirm="Move this document to Trash and revoke all active shares?">
+                            <button type="submit" class="btn btn-secondary">Move to trash</button>
+                        </form>
+                        <form th:action="@{/d/{id}/delete(id=${doc.publicId})}"
+                              method="post"
+                              data-confirm="Delete this document permanently? Its GridFS bytes will be removed immediately.">
+                            <button type="submit" class="btn btn-danger">Delete document</button>
+                        </form>
+                    </div>
                 </article>
             </aside>
         </div>

@@ -13,7 +13,8 @@ public record DocumentSummary(
         long sizeBytes,
         String sha256,
         String ownerId,
-        Instant createdAt
+        Instant createdAt,
+        Instant updatedAt
 ) {
     public static DocumentSummary from(VaultDocument doc) {
         return new DocumentSummary(
@@ -23,6 +24,7 @@ public record DocumentSummary(
                 doc.getSizeBytes(),
                 doc.getSha256(),
                 doc.getOwnerId(),
-                doc.getCreatedAt());
+                doc.getCreatedAt(),
+                doc.getUpdatedAt());
     }
 }

@@ -2,6 +2,7 @@ package com.trustvault.config;
 
 import com.trustvault.identity.LoginAuditHandlers;
 import com.trustvault.identity.LoginThrottle;
+import com.trustvault.identity.MfaEnforcementFilter;
 import com.trustvault.identity.VaultUserDetailsService;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
@@ -25,6 +26,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -108,6 +110,7 @@ public class SecurityConfig {
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(throttleFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new MfaEnforcementFilter(), AuthorizationFilter.class)
                 .formLogin(form -> form
                         .loginPage("/login")
                         .loginProcessingUrl("/login")

@@ -219,5 +219,118 @@
                 }
             });
         }
+
+        // NEW FILE dropdown cancel button
+        var menuCancelButtons = document.querySelectorAll("[data-close-menu]");
+        menuCancelButtons.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                var parentDetails = btn.closest("details");
+                if (parentDetails) {
+                    parentDetails.removeAttribute("open");
+                }
+            });
+        });
+
+        // Camera / Scan document capture (submits captured PNG through standard private /upload pipeline)
+        var cameraRoot = document.querySelector("[data-camera-root]");
+        if (cameraRoot) {
+            var startCamBtn = cameraRoot.querySelector("[data-camera-start]");
+            var captureBtn = cameraRoot.querySelector("[data-camera-capture]");
+            var retakeBtn = cameraRoot.querySelector("[data-camera-retake]");
+            var videoEl = cameraRoot.querySelector("[data-camera-video]");
+            var canvasEl = cameraRoot.querySelector("[data-camera-canvas]");
+            var previewEl = cameraRoot.querySelector("[data-camera-preview]");
+            var cameraStatus = cameraRoot.querySelector("[data-camera-status]");
+            var cameraForm = cameraRoot.querySelector("[data-camera-form]");
+            var cameraFileInput = cameraRoot.querySelector("[data-camera-file]");
+            var cameraNameInput = cameraRoot.querySelector("[data-camera-filename]");
+            var activeStream = null;
+
+            var stopCameraStream = function () {
+                if (activeStream) {
+                    activeStream.getTracks().forEach(function (t) { t.stop(); });
+                    activeStream = null;
+                }
+            };
+
+            var setCamStatus = function (msg, isError) {
+                if (!cameraStatus) {
+                    return;
+                }
+                cameraStatus.textContent = msg;
+                cameraStatus.className = isError ? "flash flash-error" : "flash";
+                cameraStatus.hidden = !msg;
+            };
+
+            if (startCamBtn && videoEl) {
+                startCamBtn.addEventListener("click", function () {
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        setCamStatus("Camera capture is unavailable in this browser. Use Upload from device instead.", true);
+                        return;
+                    }
+                    setCamStatus("Requesting camera permission...", false);
+                    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+                        .then(function (stream) {
+                            activeStream = stream;
+                            videoEl.srcObject = stream;
+                            videoEl.hidden = false;
+                            if (previewEl) { previewEl.hidden = true; }
+                            if (captureBtn) { captureBtn.hidden = false; }
+                            if (retakeBtn) { retakeBtn.hidden = true; }
+                            if (cameraForm) { cameraForm.hidden = true; }
+                            startCamBtn.hidden = true;
+                            setCamStatus("Camera active. Frame your document clearly and click Capture photo.", false);
+                        })
+                        .catch(function () {
+                            setCamStatus("Camera access was denied or no camera device was found. Please use Upload from device.", true);
+                        });
+                });
+            }
+
+            if (captureBtn && videoEl && canvasEl && previewEl) {
+                captureBtn.addEventListener("click", function () {
+                    var w = videoEl.videoWidth || 1280;
+                    var h = videoEl.videoHeight || 720;
+                    canvasEl.width = w;
+                    canvasEl.height = h;
+                    var ctx = canvasEl.getContext("2d");
+                    ctx.drawImage(videoEl, 0, 0, w, h);
+                    stopCameraStream();
+                    videoEl.hidden = true;
+                    captureBtn.hidden = true;
+                    if (retakeBtn) { retakeBtn.hidden = false; }
+
+                    canvasEl.toBlob(function (blob) {
+                        if (!blob) {
+                            setCamStatus("Could not capture image frame. Please try again.", true);
+                            return;
+                        }
+                        var rawName = cameraNameInput && cameraNameInput.value ? cameraNameInput.value.trim() : "";
+                        var base = rawName.replace(/[^A-Za-z0-9_-]/g, "-") || ("scan-" + new Date().toISOString().slice(0, 10));
+                        if (!base.toLowerCase().endsWith(".png")) {
+                            base += ".png";
+                        }
+                        var capturedFile = new File([blob], base, { type: "image/png" });
+                        var dt = new DataTransfer();
+                        dt.items.add(capturedFile);
+                        if (cameraFileInput) {
+                            cameraFileInput.files = dt.files;
+                        }
+                        previewEl.src = URL.createObjectURL(blob);
+                        previewEl.hidden = false;
+                        if (cameraForm) { cameraForm.hidden = false; }
+                        setCamStatus("Preview ready. Confirm to store privately in TrustVault, or Retake.", false);
+                    }, "image/png");
+                });
+            }
+
+            if (retakeBtn && startCamBtn) {
+                retakeBtn.addEventListener("click", function () {
+                    startCamBtn.click();
+                });
+            }
+
+            window.addEventListener("beforeunload", stopCameraStream);
+        }
     });
 })();

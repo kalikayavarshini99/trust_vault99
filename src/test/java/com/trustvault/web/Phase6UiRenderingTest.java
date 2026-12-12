@@ -193,6 +193,11 @@ class Phase6UiRenderingTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("1 active")))
                 .andExpect(content().string(containsString("You have 1 new notification")));
+        mockMvc.perform(get("/starred").with(user(alice))).andExpect(status().isOk());
+        mockMvc.perform(get("/trash").with(user(alice))).andExpect(status().isOk());
+        mockMvc.perform(get("/camera").with(user(alice)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-camera-root")));
         mockMvc.perform(get("/upload").with(user(alice))).andExpect(status().isOk());
         mockMvc.perform(get("/d/" + docId).with(user(alice)))
                 .andExpect(status().isOk())
