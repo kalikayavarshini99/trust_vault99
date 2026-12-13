@@ -1,19 +1,17 @@
 # TrustVault — Architecture & Phase Execution Plan
 
-> **Status:** Phase 0 (Planning & Architecture — awaiting approval before Phase 1 implementation)  
+> **Status:** Implemented & Verified (Phases 1–8 + 2FA, Session Controls, Personal Vault & Security Hardening)  
 > **Tagline:** *Share a file. Take it back. Prove who opened it.*  
 > **Core Principle:** Security gates (G1–G5) > Working flows > Tests > Appearance.
 
 ---
 
-## 1. Repository Inspection & Environment Baseline
+## 1. Repository & Runtime Baseline
 
-Inspected workspace `d:\trustvault` on 2026-12-08:
-
-- **Workspace state:** Empty directory (no `pom.xml`, no Maven Wrapper `mvnw`/`mvnw.cmd`, no `.agents/rules/trustvault-rules.md`, no source files yet).
-- **Java runtime:** OpenJDK `21.0.13.1` LTS (Eclipse Temurin, `21.0.13.1+2-LTS`).
-- **System Maven:** Apache Maven `3.10.2` (available to bootstrap the Maven Wrapper `./mvnw` in Phase 1).
-- **Rules & Playbook:** Provided directly in the project specification (`trustvault-rules.md` and `trustvault-build-playbook.md`). Note that `trustvault-rules.md` will be saved to `.agents/rules/trustvault-rules.md` in Phase 1.
+- **Workspace:** `d:\trustvault` (Spring Boot `4.1.3` / Spring Security `7.1.3` / MongoDB + GridFS)
+- **Java runtime:** OpenJDK `21` LTS
+- **Build tool:** Maven Wrapper (`./mvnw` / `.\mvnw.cmd`)
+- **Project Rules:** [`.agents/rules/trustvault-rules.md`](.agents/rules/trustvault-rules.md)
 
 ---
 
@@ -30,6 +28,7 @@ Inspected workspace `d:\trustvault` on 2026-12-08:
 | Spring Session | `org.mongodb:mongodb-spring-session` | `4.0.0` | Official MongoDB-maintained Spring Session 4 integration (`org.mongodb.spring.session.*`) |
 | Upload Inspection | `org.apache.tika:tika-core` | `4.2.0` | Java 17+ compatible; magic-byte MIME detection |
 | PDF Previews | `org.apache.pdfbox:pdfbox` | `3.0.8` | PDFBox 3 (`Loader.loadPDF(...)` API) |
+| 2FA QR Code | `io.nayuki:qrcodegen` | `1.8.0` | Server-side TOTP provisioning QR SVG/PNG rendering |
 | Core Test | `org.springframework.boot:spring-boot-starter-test` | Managed (`4.1.3`) | JUnit 5, AssertJ, Mockito |
 | WebMVC Test | `org.springframework.boot:spring-boot-starter-webmvc-test` | Managed (`4.1.3`) | Required in Boot 4 for `@WebMvcTest` / MockMvc auto-config |
 | Security Test | `org.springframework.boot:spring-boot-starter-security-test` | Managed (`4.1.3`) | Required in Boot 4 for security filter chain in tests |
@@ -47,7 +46,7 @@ Inspected workspace `d:\trustvault` on 2026-12-08:
 
 ## 3. Target Directory & Package Architecture
 
-Base package: `com.<yourname>.trustvault` (placeholder `com.yourname.trustvault` until confirmed).
+Base package: `com.trustvault`.
 
 ```text
 trustvault/
@@ -61,85 +60,46 @@ trustvault/
 ├── DECISIONS.md
 ├── THREATS.md
 ├── PROMPTS.md
+├── SECURITY_TEST_REPORT.md
 ├── deployment/
 │   ├── Dockerfile
+│   ├── entrypoint.sh
 │   └── deployment-notes.md
 └── src/
     ├── main/
-    │   ├── java/com/yourname/trustvault/
+    │   ├── java/com/trustvault/
     │   │   ├── TrustVaultApplication.java
-    │   │   ├── config/
-    │   │   │   ├── SecurityConfig.java          # Deny-by-default filter chain, CSRF, headers, cookie rules
-    │   │   │   ├── WebConfig.java               # Forwarded headers / MVC config
-    │   │   │   ├── MongoConfig.java             # MongoTransactionManager, GridFS, Spring Session Mongo
-    │   │   │   └── VaultProperties.java         # Typed @ConfigurationProperties + prod fail-fast validation
-    │   │   ├── identity/
-    │   │   │   ├── User.java                    # users collection entity (usr_...)
-    │   │   │   ├── UserRole.java                # USER, ADMIN
-    │   │   │   ├── UserRepository.java          # Spring Data Mongo repository
-    │   │   │   ├── SignupService.java           # Email normalization, BCrypt(12), USER role only
-    │   │   │   ├── VaultUserDetailsService.java # Loads UserDetails with internal id + publicId + role
-    │   │   │   ├── LoginThrottle.java           # 5 failures / 15 min per email+IP (Mongo-backed or bounded store)
-    │   │   │   └── LoginAuditHandlers.java      # formLogin success/failure + logout handlers -> AuditLedger
-    │   │   ├── vault/
-    │   │   │   ├── VaultDocument.java           # documents collection entity (doc_...)
-    │   │   │   ├── DocumentStatus.java          # ACTIVE, DELETED
-    │   │   │   ├── DocumentRepository.java      # Accessed only by vault/ and access/ services
-    │   │   │   ├── DocumentService.java         # Upload, listOwned, getMetadata, delete (with Gatekeeper + Tx)
-    │   │   │   ├── FileStore.java               # GridFS bucket "vault" wrapper
-    │   │   │   ├── UploadInspector.java         # 10 MB limit, Tika magic bytes, ext match, filename sanitize, SHA-256
-    │   │   │   └── PreviewRenderer.java         # PDFBox (<=10p PNG), image re-encode (<=6000px), escaped text (<=200KB) + watermark
-    │   │   ├── access/
-    │   │   │   ├── AccessGrant.java             # grants collection entity (grt_...)
-    │   │   │   ├── GrantLevel.java              # VIEW, DOWNLOAD
-    │   │   │   ├── GrantStatus.java             # ACTIVE, REVOKED
-    │   │   │   ├── GrantRepository.java         # Lookup by (documentId, granteeId) + status
-    │   │   │   ├── SharingService.java          # share, revoke, listGrants, listSharedWithMe
-    │   │   │   ├── Gatekeeper.java              # Single centralized authorization authority (require)
-    │   │   │   ├── Capability.java              # VIEW, DOWNLOAD, MANAGE
-    │   │   │   └── Decision.java                # Immutable authorization result / denial mapping
-    │   │   ├── ledger/
-    │   │   │   ├── LedgerEvent.java             # ledger_events collection entity
-    │   │   │   ├── LedgerAction.java            # 12 canonical security actions
-    │   │   │   ├── LedgerOutcome.java           # ALLOWED, DENIED
-    │   │   │   ├── AuditLedger.java             # MongoTemplate.insert only; append, scoped reads, verify
-    │   │   │   ├── LedgerMac.java               # Canonical serialization + HMAC-SHA256
-    │   │   │   └── LedgerVerifier.java          # Full-chain verification from seq 0
-    │   │   ├── migration/
-    │   │   │   ├── Migration.java               # Ordered migration contract
-    │   │   │   ├── MigrationRecord.java         # schema_migrations document
-    │   │   │   ├── MigrationRunner.java         # SmartInitializingSingleton / Startup runner before HTTP traffic
-    │   │   │   ├── V001_Indexes.java            # Unique & partial unique indexes
-    │   │   │   ├── V002_SeedAdmin.java          # Seeds ADMIN from TV_ADMIN_EMAIL/TV_ADMIN_PASSWORD if none exists
-    │   │   │   └── V003_LedgerGenesis.java      # Inserts seq 0 genesis event if ledger_events is empty
+    │   │   ├── config/        (SecurityConfig, WebConfig, MongoConfig, VaultProperties)
+    │   │   ├── identity/      (User, UserRepository, SignupService, AccountSettingsService, TotpService, SecretCipher, SessionManagementService, MfaEnforcementFilter, LoginHistoryEntry, VaultPrincipal, VaultUserDetailsService, LoginThrottle, LoginAuditHandlers)
+    │   │   ├── vault/         (VaultDocument, DocumentStatus, DocumentRepository, DocumentService, StarredDocument, StarredRepository, StarredService, DashboardService, FileStore, UploadInspector, PreviewRenderer)
+    │   │   ├── access/        (AccessGrant, GrantLevel, GrantStatus, GrantRepository, SharingService, NotificationService, Gatekeeper, Capability, Decision)
+    │   │   ├── ledger/        (LedgerEvent, LedgerAction, LedgerOutcome, LedgerEntry, AuditLedger, LedgerMac, LedgerCheckpoint, LedgerCheckpointStore, LedgerIndexes, LedgerVerifier, LedgerVerificationResult)
+    │   │   ├── migration/     (Migration, MigrationRecord, MigrationRunner, V001_Indexes .. V008_SecurityAndVaultEnhancements)
     │   │   ├── web/
-    │   │   │   ├── ui/                          # Server-rendered Thymeleaf controllers (call services only)
-    │   │   │   ├── api/                         # JSON REST controllers under /api (call same services)
-    │   │   │   └── error/                       # GlobalControllerAdvice, structured error DTOs, correlation IDs
-    │   │   └── common/
-    │   │       ├── dto/                         # Immutable Java records with Bean Validation
-    │   │       ├── exception/                   # DocumentNotFoundException (404), ForbiddenAccessException (403), etc.
-    │   │       └── util/                        # PublicIdGenerator (SecureRandom 128-bit base64url + regex validation)
+    │   │   │   ├── ui/        (AuthController, MfaController, DocumentUiController, ActivityAndLedgerUiController, NotificationUiController, AccountSettingsController, UiFormatHelper, UiModelAdvice)
+    │   │   │   ├── api/       (HealthController, CsrfApiController, AccountApiController, DocumentApiController, LedgerApiController)
+    │   │   │   └── error/     (GlobalExceptionHandler)
+    │   │   └── common/        (dto/, exception/, util/)
     │   └── resources/
-    │       ├── application.yml
-    │       ├── application-dev.yml
-    │       ├── application-test.yml
-    │       ├── application-prod.yml
-    │       ├── templates/ (fragments, auth, dashboard, documents, activity, admin, error)
-    │       └── static/ (css/vault.css, landing.css, auth.css, js/app.js, images/)
-    └── test/java/com/yourname/trustvault/
-        ├── identity/
-        ├── vault/
-        ├── access/
-        ├── ledger/
-        ├── migration/
-        ├── architecture/ArchitectureTest.java
+    │       ├── application*.yml
+    │       ├── templates/     (landing, fragments, auth, dashboard, documents, activity, notifications, settings, admin, error)
+    │       └── static/        (css/vault.css, tokens.css, landing.css, auth.css, js/app.js)
+    └── test/java/com/trustvault/
+        ├── identity/      (AuthAndSessionSecurityTest, TwoFactorAndAccountSecurityTest)
+        ├── config/        (VaultPropertiesValidationTest)
+        ├── vault/         (UploadInspectorTest, PreviewRendererTest)
+        ├── web/           (HealthAndSecurityBaselineTest, Phase6UiRenderingTest)
+        ├── migration/     (MigrationRunnerTest)
+        ├── architecture/  (ArchitectureTest)
         └── integration/
             ├── G1_UnauthorizedAccessTest.java
             ├── G2_ImmediateRevocationTest.java
             ├── G3_ViewDownloadPermissionTest.java
             ├── G4_OwnerAuthorizationTest.java
             ├── G5_LedgerIntegrityTest.java
+            ├── PersonalVaultStarTrashRenameTest.java
+            ├── SecurityHardeningAndHeadersTest.java
+            ├── OversizedUploadTomcatTest.java
             ├── StrangerSweepTest.java
             └── LiveAttackSuiteIT.java
 ```
@@ -250,12 +210,13 @@ Execution sequence (no caching, fresh MongoDB read every request):
 
 ## 8. Phase Execution Checklist
 
-- [x] **Phase 0:** Repository inspection, dependency verification, `ARCHITECTURE.md`, `DECISIONS.md`, `THREATS.md` baseline. *(Awaiting approval)*
-- [ ] **Phase 1:** Maven Wrapper, `pom.xml`, package skeleton, `VaultProperties`, profiles, `MigrationRunner` + `V001_Indexes`, `/healthz`, Flapdoodle replica-set test, Dockerfile.
-- [ ] **Phase 2:** `User`, `SignupService`, `LoginThrottle`, `LoginAuditHandlers` (with Phase 5 hooks), MongoDB Spring Session + `__Host-tv_session`, CSRF + `/api/csrf`, `V002_SeedAdmin`, T08/T09/T10 tests.
-- [ ] **Phase 3:** `VaultDocument`, `FileStore`, `UploadInspector`, `Gatekeeper`, `DocumentService`, UI/API doc routes, `ArchitectureTest`, G1/T01/T02/T23/G4-delete tests.
-- [ ] **Phase 4:** `AccessGrant`, `SharingService`, `PreviewRenderer`, `StreamingResponseBody` download, UI/API share/revoke/content routes, G2/G3/G4/T03–T07 + `StrangerSweepTest`.
-- [ ] **Phase 5:** `LedgerEvent`, `LedgerMac`, `AuditLedger`, `LedgerVerifier`, `V003_LedgerGenesis`, transactional + fail-closed wiring, G5/T15–T18 + concurrency tests.
-- [ ] **Phase 6:** Public landing page (matching reference visual), white-vault/blue-ink dashboard, Thymeleaf fragments, `vault.css`, `app.js`, browser verification across personas.
-- [ ] **Phase 7:** Security headers verification, full code security audit, `LiveAttackSuiteIT` against deployed URL, CVE dependency check.
-- [ ] **Phase 8:** Final `README.md`, verified `THREATS.md` (T01–T25), `DECISIONS.md` polish, deployment verification.
+- [x] **Phase 0:** Repository inspection, dependency verification, `ARCHITECTURE.md`, `DECISIONS.md`, `THREATS.md` baseline.
+- [x] **Phase 1:** Maven Wrapper, `pom.xml`, package skeleton, `VaultProperties`, profiles, `MigrationRunner` + `V001_Indexes`, `/healthz`, Flapdoodle replica-set test, Dockerfile.
+- [x] **Phase 2:** `User`, `SignupService`, `LoginThrottle`, `LoginAuditHandlers`, MongoDB Spring Session + `__Host-tv_session`, CSRF + `/api/csrf`, `V002_SeedAdmin`, T08/T09/T10 tests.
+- [x] **Phase 3:** `VaultDocument`, `FileStore`, `UploadInspector`, `Gatekeeper`, `DocumentService`, UI/API doc routes, `ArchitectureTest`, G1/T01/T02/T23/G4-delete tests.
+- [x] **Phase 4:** `AccessGrant`, `SharingService`, `PreviewRenderer`, `StreamingResponseBody` download, UI/API share/revoke/content routes, G2/G3/G4/T03–T07 + `StrangerSweepTest`.
+- [x] **Phase 5:** `LedgerEvent`, `LedgerMac`, `AuditLedger`, `LedgerVerifier`, `V003_LedgerGenesis`, `V005_LedgerCheckpoints` + `LedgerCheckpointStore`, transactional + fail-closed wiring, G5/T15–T18 + concurrency tests.
+- [x] **Phase 6:** Public landing page, responsive TrustVault dashboard & orange branding, Thymeleaf fragments, `tokens.css`/`vault.css`, `app.js`, IST formatting, browser verification.
+- [x] **Phase 7:** Security headers, CORS allowlist, Tomcat upload error hardening, full security audit, `LiveAttackSuiteIT` against deployed URL.
+- [x] **Phase 8:** Final `README.md`, verified `THREATS.md` (`T01`–`T32`), `DECISIONS.md`, `SECURITY_TEST_REPORT.md`, deployment verification.
+- [x] **Phase 9:** Encrypted TOTP 2FA + recovery codes, active session management, private avatar storage, per-user Starred, Trash soft-delete/restore/purge, file Rename, Camera capture, and `V008_SecurityAndVaultEnhancements`.

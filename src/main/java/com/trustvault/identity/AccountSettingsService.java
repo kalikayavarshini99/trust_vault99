@@ -207,6 +207,8 @@ public class AccountSettingsService {
         if (currentPassword == null || currentPassword.isEmpty()) {
             throw new RegistrationException("Current password is required to delete your account.");
         }
+        // AUTHZ: Only the authenticated non-ADMIN account owner after re-verifying password
+        // (and second factor when TOTP 2FA is active) may self-delete their account.
         User user = loadUser(actor.publicId());
         if (user.getRole() == UserRole.ADMIN) {
             throw new RegistrationException("Administrator accounts cannot be self-deleted.");

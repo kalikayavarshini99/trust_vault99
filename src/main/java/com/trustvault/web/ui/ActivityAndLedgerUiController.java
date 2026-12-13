@@ -71,6 +71,7 @@ public class ActivityAndLedgerUiController {
             @RequestParam(required = false) LedgerAction action,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
+        // AUTHZ: Scope activity feed strictly to document IDs owned by the authenticated actor.
         List<String> ownedDocIds = documentService.listAllOwnedDocumentIds(actor);
         Page<LedgerEventSummary> events = auditLedger
                 .readForDocuments(ownedDocIds, action, PageRequest.of(Math.max(page, 0), 25))
@@ -89,6 +90,7 @@ public class ActivityAndLedgerUiController {
             @RequestParam(required = false) LedgerAction action,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
+        // AUTHZ: Route restricted to ROLE_ADMIN by SecurityConfig (/admin/**); audit metadata only.
         Page<LedgerEventSummary> events = auditLedger
                 .readAll(action, PageRequest.of(Math.max(page, 0), 25))
                 .map(LedgerEventSummary::from);

@@ -55,6 +55,7 @@ public class LedgerApiController {
             @RequestParam(required = false) LedgerAction action,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
+        // AUTHZ: Route restricted to ROLE_ADMIN by SecurityConfig (/api/admin/**); audit metadata only.
         int boundedSize = Math.min(Math.max(size, 1), 100);
         Page<LedgerEventSummary> result = auditLedger
                 .readAll(action, PageRequest.of(Math.max(page, 0), boundedSize))
@@ -68,6 +69,7 @@ public class LedgerApiController {
 
     @GetMapping("/api/admin/ledger/verify")
     public LedgerVerificationResult verifyLedger() {
+        // AUTHZ: Route restricted to ROLE_ADMIN by SecurityConfig (/api/admin/**).
         return auditLedger.verify();
     }
 

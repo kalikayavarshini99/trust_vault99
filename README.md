@@ -3,13 +3,14 @@
 > **Share a file. Take it back. Prove who opened it.**
 
 TrustVault is a security-first confidential document-sharing and tamper-evident auditing platform built with Java 21, Spring Boot 4.1, Spring Security 7, Thymeleaf, and MongoDB (GridFS + HMAC-chained audit ledger).
-live url : https://trust-vault99.onrender.com
+
+- **Live URL:** https://trust-vault99.onrender.com
 ---
 
 ## Security Gates (G1–G5)
 1. **G1 — Unauthorized Access Prevention:** No access to any document you do not own or hold an active grant for (`404` indistinguishable from missing, zero metadata/byte leakage, no Mongo ObjectIds exposed).
 2. **G2 — Immediate Revocation:** Revoking a grant by `(documentId, granteeId)` takes effect on the very next HTTP request—even inside an already-authenticated session.
-3. **G3 — `VIEW` vs `DOWNLOAD` Separation:** `VIEW` grantees only see watermarked server-rendered previews (PDF <= 10 pages at 96 DPI, re-encoded metadata-stripped images `<= 6000 px`, or escaped text `<= 200 KB`), never raw bytes. Attempting to download returns `403`.
+3. **G3 — `VIEW` vs `DOWNLOAD` Separation:** `VIEW` grantees only see watermarked server-rendered previews (PDF <= 10 pages at 80 DPI, re-encoded metadata-stripped images `<= 6000 px`, or escaped text `<= 200 KB`), never raw bytes. Attempting to download returns `403`.
 4. **G4 — Owner-Only Management:** Only the document owner (or an `ADMIN` with `MANAGE` least-privilege only) can share, update grants, revoke, delete, or view a document's audit trail. Grantees cannot re-share.
 5. **G5 — Tamper-Evident Audit Ledger:** Every security action emits exactly one `HMAC-SHA256` chained `LedgerEvent` via `AuditLedger` (`MongoTemplate.insert` only). `VIEW`/`DOWNLOAD` fail closed (`503`) if logging fails.
 
@@ -240,9 +241,20 @@ curl -s -b cookies.txt "$BASE/api/admin/ledger/verify"
 1. Provision a MongoDB Atlas cluster with separate `trustvault_dev` and `trustvault_prod` databases and dedicated database users.
    - *(Hardening recommendation)* Restrict the production Atlas DB user on `ledger_events` to `find` + `insert` only (plus `createIndex` during migrations) and read/write on the remaining collections.
 2. Create a **Render Docker Web Service** pointing to `deployment/Dockerfile` (build context `.`), health check path `/healthz`.
-3. Configure production environment variables in Render (`SPRING_PROFILES_ACTIVE=prod`, `MONGODB_URI`, `TV_LEDGER_KEY`, `TV_ADMIN_EMAIL`, `TV_ADMIN_PASSWORD`, plus optional `TV_CORS_ALLOWED_ORIGINS`, `TV_CHECKPOINT_MONGODB_URI`, `TV_CHECKPOINT_FILE`).
+3. Configure production environment variables in Render (`SPRING_PROFILES_ACTIVE=prod`, `MONGODB_URI`, `TV_LEDGER_KEY`, `TV_ADMIN_EMAIL`, `TV_ADMIN_PASSWORD`, plus optional `TV_TOTP_ENCRYPTION_KEY`, `TV_TRASH_RETENTION_DAYS`, `TV_CORS_ALLOWED_ORIGINS`, `TV_CHECKPOINT_MONGODB_URI`, `TV_CHECKPOINT_FILE`).
    - Production fails fast if any required secret is missing or weak, and sets `Secure` + `__Host-tv_session` cookies alongside `server.forward-headers-strategy=framework`.
 4. *(Note for Render free tier)* Free Render services sleep after inactivity; the first HTTP request after idle may take ~45–60 seconds while the container wakes.
+
+---
+
+## 5-Minute Security Demo Walkthrough
+
+1. **Create two accounts (`Owner` & `Recipient`):** Register two users at `/signup` (or open two private browser windows). Notice `POST /signup` enforces password complexity and ignores any `role` manipulation (`UserRole.USER` only).
+2. **Upload confidential file (`Owner`):** Open **New File -> Upload** (`/upload`) or **Camera** (`/camera`) and upload a `.pdf`, `.png`, or `.txt` file. Note its opaque `doc_...` public ID in the URL `/d/{docId}`.
+3. **Verify G1 (`Stranger`):** Copy `/d/{docId}` and `/api/documents/{docId}/download` into an unauthenticated or third-user browser. Direct access returns uniform `404` and records `ACCESS_DENIED` in the ledger.
+4. **Verify G3 (`VIEW` vs `DOWNLOAD`):** Share the document with `Recipient` at permission `VIEW`. As `Recipient`, open `/shared` -> view the watermarked preview (`{email} · {timestamp} · VIEW ONLY`), then attempt `/d/{docId}/download` or `/api/documents/{docId}/download` -> receives `403`.
+5. **Verify G2 (Immediate Revocation) & G4 (Owner Control):** As `Recipient`, confirm `Recipient` has no Share/Revoke controls (`403` on API). As `Owner`, click **Revoke** on `Recipient`'s grant, then have `Recipient` immediately reload the previously working preview URL in the same open session -> denied (`404`) on the very next request.
+6. **Verify G5 (Tamper-Evident Audit Trail):** As `Owner`, inspect **Trail** (`/d/{docId}/trail`) or as `ADMIN` open **Audit Ledger** (`/admin/ledger`) to verify contiguous HMAC-chained events (`UPLOAD`, `SHARE`, `VIEW`, `REVOKE`, `ACCESS_DENIED`) and checkpoint verification (`Verified: Valid`).
 
 ---
 

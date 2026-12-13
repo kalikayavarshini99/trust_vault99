@@ -44,6 +44,8 @@ public class MfaEnforcementFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        // AUTHZ: Authenticated sessions waiting on second-factor verification (TV_MFA_PENDING=true)
+        // are denied all document, vault, settings, and API routes until TOTP succeeds.
         if (auth != null
                 && auth.isAuthenticated()
                 && !(auth instanceof AnonymousAuthenticationToken)

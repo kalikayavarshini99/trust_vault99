@@ -40,6 +40,7 @@ public class SessionManagementService {
     }
 
     public List<SessionInfo> listActiveSessions(VaultPrincipal actor, String currentRawSessionId) {
+        // AUTHZ: Query Spring Session only by the authenticated actor's principalName (email).
         Map<String, ? extends Session> sessions = sessionRepository.findByPrincipalName(actor.email());
         if (sessions == null || sessions.isEmpty()) {
             return List.of();
@@ -56,6 +57,8 @@ public class SessionManagementService {
         if (sessionHandle == null || sessionHandle.isBlank()) {
             throw new RegistrationException("Invalid session handle.");
         }
+        // AUTHZ: Lookup target session strictly inside actor's own sessions by opaque SHA-256 handle
+        // so one user can never revoke another user's session.
         Map<String, ? extends Session> sessions = sessionRepository.findByPrincipalName(actor.email());
         Session target = sessions.values().stream()
                 .filter(s -> hashHandle(s.getId()).equals(sessionHandle.trim()))

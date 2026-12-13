@@ -18,11 +18,15 @@ TrustVault is a stateful, server-rendered **Java 21 / Spring Boot 4.1 + Thymelea
    - `SPRING_PROFILES_ACTIVE=prod`
    - `MONGODB_URI=<Atlas prod connection string>`
    - `TV_LEDGER_KEY=<openssl rand -base64 32>`
+   - `TV_TOTP_ENCRYPTION_KEY=<openssl rand -base64 32>` *(recommended dedicated AES-256-GCM key for 2FA secrets)*
    - `TV_ADMIN_EMAIL=<your admin email>`
    - `TV_ADMIN_PASSWORD=<strong 10+ char password>`
-   - `PORT=8080` (Render injects `PORT`; Spring Boot binds `server.port=${PORT:8080}` — add `server.port: ${PORT:8080}` to `application.yml` if needed).
+   - `TV_TRASH_RETENTION_DAYS=30` *(optional soft-delete retention window)*
+   - `TV_CORS_ALLOWED_ORIGINS=https://trust-vault99.onrender.com` *(optional comma-separated origins)*
+   - `TV_CHECKPOINT_MONGODB_URI=<optional secondary MongoDB URI for isolated tail-truncation checkpoints>`
+   - `PORT=8080` (Render injects `PORT`; `application.yml` binds `server.port=${PORT:8080}`).
 
 ## MongoDB Atlas Setup Checklist
 1. Use separate databases for dev (`trustvault_dev`) and prod (`trustvault_prod`).
 2. Restrict network access appropriately and use a dedicated database user (never share credentials across environments).
-3. *(Hardening, optional)* Grant the production app DB user only `find` and `insert` on `ledger_events` plus read/write on `users`, `documents`, `grants`, `sessions`, `vault.files`, `vault.chunks`, and `schema_migrations`.
+3. *(Hardening, optional)* Grant the production app DB user only `find` and `insert` on `ledger_events` plus read/write on `users`, `documents`, `grants`, `starred_documents`, `login_throttle`, `login_history`, `ledger_checkpoints`, `counters`, `sessions`, `vault.files`, `vault.chunks`, and `schema_migrations`.
